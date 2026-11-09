@@ -55,6 +55,25 @@ func TestVLESSReality(t *testing.T) {
 	}
 }
 
+func TestSubscriptionFingerprintAliases(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"hellofirefox_120", "firefox"},
+		{"HelloFirefox_120", "firefox"},
+		{"firefox_120", "firefox"},
+		{"HelloChrome_120", "chrome"},
+		{"chrome", "chrome"},
+		{"randomized", "randomized"},
+		{"unknown", "unknown"},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			n := one(t, "vless://"+testUUID+"@example.com:443?security=reality&pbk="+testPBK+"&fp="+tc.input)
+			if got := sub(t, sub(t, n.Outbound, "tls"), "utls")["fingerprint"]; got != tc.want {
+				t.Fatalf("fingerprint = %v, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestVLESSRealityWithoutKeyRejected(t *testing.T) {
 	if ns := ParseLinks("vless://" + testUUID + "@1.2.3.4:443?security=reality&sni=x.com#a"); len(ns) != 0 {
 		t.Fatal("reality without pbk must be dropped")

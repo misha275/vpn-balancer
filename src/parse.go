@@ -179,7 +179,7 @@ func buildTLS(q url.Values, defaultSec string) map[string]any {
 	if a := q.Get("alpn"); a != "" {
 		t["alpn"] = strings.Split(a, ",")
 	}
-	fp := q.Get("fp")
+	fp := normalizeFingerprint(q.Get("fp"))
 	if fp == "" && sec == "reality" {
 		fp = "chrome"
 	}
@@ -190,6 +190,20 @@ func buildTLS(q url.Values, defaultSec string) map[string]any {
 		t["reality"] = map[string]any{"enabled": true, "public_key": q.Get("pbk"), "short_id": q.Get("sid")}
 	}
 	return t
+}
+
+// Subscription providers sometimes use uTLS Go constant names instead of the
+// browser names accepted by sing-box. Versioned presets use that browser's
+// supported default; sing-box cannot select the exact version from the link.
+func normalizeFingerprint(fp string) string {
+	fp = strings.ToLower(strings.TrimSpace(fp))
+	name := strings.TrimPrefix(fp, "hello")
+	for _, browser := range []string{"firefox", "chrome", "ios", "safari", "edge", "android", "360", "qq"} {
+		if name == browser || strings.HasPrefix(name, browser+"_") {
+			return browser
+		}
+	}
+	return fp
 }
 
 // buildTransport converts the "type" query parameter into a sing-box transport.
