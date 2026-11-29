@@ -173,16 +173,17 @@ func TestPinAndFindNode(t *testing.T) {
 	if _, err := c.FindNode("nothing"); err == nil {
 		t.Error("unknown node")
 	}
-	if _, err := c.Pin("Russia"); err == nil {
+	if _, err := c.bindingNode("", "Russia", policyPin); err == nil {
 		t.Error("a node with a censored exit must not be pinned")
 	}
 	c.states[b.ID].score = 0
-	if _, err := c.Pin("Germany 2"); err == nil {
+	if _, err := c.bindingNode("", "Germany 2", policyPin); err == nil {
 		t.Error("a dead node must not be pinned")
 	}
 	c.states[b.ID].recompute()
+	setTestBinding(t, cfg, "", b.ID, policyPin)
 	c.mu.Lock()
-	c.current, c.pinned = a.ID, b.ID
+	c.current = a.ID
 	target, reason, _ := c.decideLocked(false)
 	c.mu.Unlock()
 	if target == nil || target.ID != b.ID || reason != "pinned" {

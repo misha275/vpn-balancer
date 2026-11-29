@@ -421,6 +421,9 @@ func (c *Checker) servicePass(ctx context.Context, nodes []*Node) {
 	var mu sync.Mutex
 	var all []nres
 	forEach(nodes, c.cfg.Tier2Concurrency, func(n *Node) {
+		if c.cfg.excluded(n) != "" {
+			return
+		}
 		r := nres{n: n, by: map[string]svcOutcome{}}
 		for _, d := range defs {
 			if ctx.Err() != nil {
@@ -508,10 +511,13 @@ func (c *Checker) services(ctx context.Context) {
 // servicesCurrent re-checks only the node users are on, often: "Telegram stopped working" is noticed within minutes.
 func (c *Checker) servicesCurrent(ctx context.Context) {
 	c.mu.RLock()
-	st := c.states[c.current]
+	var node *Node
+	if st := c.states[c.current]; st != nil && c.cfg.excluded(st.Node) == "" {
+		node = st.Node
+	}
 	c.mu.RUnlock()
-	if st != nil {
-		c.servicePass(ctx, []*Node{st.Node})
+	if node != nil {
+		c.servicePass(ctx, []*Node{node})
 	}
 }
 

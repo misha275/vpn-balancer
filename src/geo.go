@@ -164,6 +164,9 @@ func (c *Checker) geoPass(ctx context.Context) {
 	}
 	gen := c.core.Gen()
 	forEach(nodes, c.cfg.Tier2Concurrency, func(n *Node) {
+		if c.cfg.excluded(n) != "" {
+			return
+		}
 		ip, cc, err := c.geoCheck(ctx, n)
 		if err != nil || ctx.Err() != nil || c.core.Gen() != gen {
 			return

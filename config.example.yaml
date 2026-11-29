@@ -5,6 +5,10 @@ subscriptions:
   - https://example.com/sub/aaa
   - https://example.com/sub/bbb
 
+# Исключения из обоих пулов и их проверок.
+# name: и server: ищут по части названия или адреса, tag: по точному тегу узла.
+node_exclusions: []
+
 sub_refresh: 30m
 node_grace: 48h            # узел остаётся в пуле столько после исчезновения из подписки
 

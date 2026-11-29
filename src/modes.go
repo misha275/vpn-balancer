@@ -95,13 +95,10 @@ func linkModes(cfg *Config) []string { return chanModes(cfg, chanAdmin) }
 // userModesOf are the modes whose links a user gets (his channel's).
 func userModesOf(cfg *Config, u User) []string { return chanModes(cfg, u.Chan()) }
 
-// panelModes are the modes the panel shows: the admin channel and, when a pool of the users' channel exists, its modes.
+// panelModes are the modes the panel shows, including the users' channel on the shared pool.
 func panelModes(cfg *Config) []string {
 	m := append([]string(nil), linkModes(cfg)...)
-	if cfg.usersChannelOn() {
-		m = append(m, userChanModes...)
-	}
-	return m
+	return append(m, userChanModes...)
 }
 
 func modeTitle(mode string) string {
@@ -248,12 +245,6 @@ func anyBalancerUser(users []User) bool {
 		}
 	}
 	return false
-}
-
-func (c *Config) usersChannelOn() bool {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return len(c.UsersSubscriptions) > 0
 }
 
 func (c *Config) spreadOn() bool {

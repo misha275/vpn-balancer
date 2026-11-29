@@ -260,7 +260,7 @@ async function load(){
     if (t==="overview"||t==="nodes"||t==="channel"){ DATA=await api("GET","/api/overview"); }
     if (t==="overview"){ [USERS,ACCS,PAYS]=await Promise.all([api("GET","/api/users"),api("GET","/api/accounts").catch(()=>[]),api("GET","/api/payments").catch(()=>[])]); }
     if (t==="overview"||t==="servers"){ try{ NETTR=await api("GET","/api/traffic/network"); }catch(e){ NETTR=null; } }
-    if (t==="settings"||t==="channel"){ SET=await api("GET","/api/settings"); }
+    if (t==="settings"||t==="channel"||t==="nodes"){ SET=await api("GET","/api/settings"); }
     if (t==="channel"){ USERS=await api("GET","/api/users"); }
     if (t==="users"){ await loadUsersData(); }
     if (t==="servers"){ [CAT,USERS,PLANS,NET]=await Promise.all([api("GET","/api/catalog"),api("GET","/api/users"),api("GET","/api/plans"),api("GET","/api/servers")]); }
@@ -289,6 +289,7 @@ function render(){
 
 function fmtSpeed(k){ return k>0? (k>=1000? (k/1000).toFixed(0)+" Мбит/с": k+" кбит/с") : "—"; }
 function nodeStatus(n){
+  if (n.exclusion) return ["исключён по правилу","bad"];
   if (n.current) return ["текущий","ok"]; if (n.pinned) return ["закреплён","ok"];
   if (n.exit_country && !n.allowed) return ["исключён: "+n.exit_country,"bad"];
   if (!n.exit_country && n.allowed===false) return ["страна не определена","warn"];
@@ -458,7 +459,7 @@ function poolMode(m){ return m&&(m==="u"||m.startsWith("u-")); }
 function quick(label,fn){ return h("button",{class:"b s",onclick:fn},label); }
 VIEWS.overview=function(){
   const s=DATA.snapshot, nodes=s.nodes||[];
-  const alive=nodes.filter(n=>n.score>0&&n.allowed).length, excl=nodes.filter(n=>!n.allowed).length;
+  const alive=nodes.filter(n=>n.score>0&&n.allowed).length, excl=nodes.filter(n=>!n.allowed&&!n.exclusion).length;
   const cur=nodes.find(n=>n.current);
   const cc={}; nodes.forEach(n=>{ const c=n.exit_country||"?"; cc[c]=(cc[c]||0)+1; });
   const st=USERS.map(userState).map(x=>x[2]);
@@ -507,6 +508,41 @@ VIEWS.overview=function(){
 async function act(path, body){ try{ const r=await api("POST",path,body||{}); toast(r.ok||"готово"); setTimeout(load,800);}catch(e){ toast(e.message,true);} }
 
 function poolChip(n){ const p=n.pool||"admin"; return h("span",{class:"tag "+(p==="admin"?"adm":p==="users"?"usr":"")},p==="admin"?"админы":p==="users"?"пользователи":"оба пула"); }
+function outboundControls(snap, users){
+  const modes=(snap.modes||[]).filter(m=>Boolean(poolMode(m.mode))===users);
+  if (DATA.role==="panel" || !modes.length) return null;
+  const nodes=snap.nodes||[], own=nodes.some(n=>n.pool==="users"||n.pool==="both");
+  const mode=h("select",{"aria-label":"Балансировщик"},modes.map(m=>h("option",{value:m.mode},m.title.replace(/^пользователи:\s*/i,""))));
+  const policy=h("select",{"aria-label":"Выбор выхода"},[["","Автоматически"],["pin","Закрепить с резервом"],["manual","Вручную, без резерва"]].map(([v,t])=>h("option",{value:v},t)));
+  const node=h("select",{"aria-label":"Выходной узел"});
+  const available=nodes.filter(n=>n.allowed && (users ? !own||n.pool!=="admin" : n.pool!=="users"))
+    .sort((a,b)=>a.name.localeCompare(b.name));
+  function updateNodes(selected){
+    const list=available.filter(n=>policy.value==="manual"||n.score>0);
+    const missing=selected&&!list.some(n=>n.tag===selected);
+    node.replaceChildren(h("option",{value:""},"Выберите узел"),
+      ...(missing?[h("option",{value:selected,disabled:true},selected+" · недоступен для выбора")]:[]),
+      ...list.map(n=>h("option",{value:n.tag},n.name+" · "+n.server+" · "+n.tag)));
+    node.value=selected||"";
+    node.disabled=!policy.value;
+  }
+  mode.onchange=()=>{
+    const current=modes.find(m=>m.mode===mode.value);
+    policy.value=current.policy||"";
+    updateNodes(current.bound_tag||current.tag);
+  };
+  policy.onchange=()=>updateNodes(node.value);
+  mode.onchange();
+  return h("div",{class:"card"},h("h2",{},"Выбор выхода по балансировщикам"),
+    h("div",{class:"tw"},h("table",{},h("tr",{},["Балансировщик","Текущий выход","Настроенный выход"].map(t=>h("th",{},t))),
+      modes.map(m=>h("tr",{},h("td",{},m.title.replace(/^пользователи:\s*/i,"")),h("td",{},m.node||"—"),
+        h("td",{},m.policy?(m.bound_node||m.bound_tag)+(m.policy==="manual"?" · вручную":" · с резервом"):"Автоматически"))))),
+    h("div",{class:"row",style:"margin-top:10px"},mode,policy,node,quick("Сохранить",()=>{
+      if (policy.value&&(!node.value||node.selectedOptions[0].disabled)) return toast("Выберите доступный узел",true);
+      act("/api/pin",{mode:mode.value,policy:policy.value,node:policy.value?node.value:""});
+    })),
+    h("div",{class:"hint"},"При закреплении балансировщик использует резервный выход во время сбоя и возвращается после восстановления. В ручном режиме используется только выбранный выход."));
+}
 function modeChips(n){ return (n.modes||[]).map(m=>h("span",{class:"mchip"},({speed:"скорость",ping:"пинг",spread:"трафик",stable:"стабильный IP",u:"польз.","u-speed":"польз.: скорость","u-ping":"польз.: пинг"})[m]||m)); }
 // nodeTable: the table of nodes of a pool (filter: function of a node); used by the tab of the admins and by the tab of the users' channel
 function nodeTable(rows,opts){
@@ -514,18 +550,17 @@ function nodeTable(rows,opts){
   const th=(k,t)=>h("th",{onclick:()=>{ if(sortKey===k) sortDir=-sortDir; else {sortKey=k;sortDir=-1;} render(); }},t+(sortKey===k?(sortDir<0?" ↓":" ↑"):""));
   rows=rows.slice().sort((a,b)=>{ const x=a[sortKey],y=b[sortKey]; return (x>y?1:x<y?-1:0)*sortDir; });
   return h("div",{class:"card tw"},h("table",{},
-    h("tr",{},th("name","Название"),th("exit_country","Выход"),th("score","Оценка"),th("latency_ms","Задержка"),th("speed_kbps","Скорость"),h("th",{},"Сервисы"),th("check_at","Проверен"),th("allowed","Статус"),h("th",{},"")),
+    h("tr",{},th("name","Название"),th("exit_country","Выход"),th("score","Оценка"),th("latency_ms","Задержка"),th("speed_kbps","Скорость"),h("th",{},"Сервисы"),th("check_at","Проверен"),th("allowed","Статус")),
     rows.map(n=>{ const [t,c]=nodeStatus(n); return h("tr",{},
-      h("td",{},h("div",{},n.name,modeChips(n),opts.pools?poolChip(n):null),h("div",{class:"muted mono"},n.server+" · "+n.type)),
+      h("td",{},h("div",{},n.name,modeChips(n),opts.pools?poolChip(n):null),h("div",{class:"muted mono"},n.server+" · "+n.type+" · "+n.tag)),
       h("td",{},(n.exit_country||"?"),h("div",{class:"muted mono"},n.exit_ip||"")),
       h("td",{},n.score>0?n.score.toFixed(1):"0"),
       h("td",{},n.latency_ms?Math.round(n.latency_ms)+" мс":"—"),
       h("td",{},speedCell(n)),
       h("td",{},svcCell(n)),
       h("td",{class:"muted"},n.check_at?fmtAgo(n.check_at):"—"),
-      h("td",{},h("span",{class:c},t)),
-      h("td",{},(!opts.nopin&&n.allowed&&n.score>0&&!n.current)?h("button",{class:"b s",onclick:()=>act("/api/pin",{node:n.tag})},"Закрепить"):null)); }),
-    rows.length?null:h("tr",{},h("td",{colspan:9,class:"hint"},"узлов нет"))));
+      h("td",{},h("span",{class:c,title:n.exclusion||""},t))); }),
+    rows.length?null:h("tr",{},h("td",{colspan:8,class:"hint"},"узлов нет"))));
 }
 VIEWS.nodes=function(){
   const s=DATA.snapshot; let rows=(s.nodes||[]).slice();
@@ -536,12 +571,19 @@ VIEWS.nodes=function(){
   if (nodeState==="dead") rows=rows.filter(n=>n.score<=0);
   if (nodePool==="admin") rows=rows.filter(n=>!n.pool||n.pool==="admin"||n.pool==="both");
   if (nodePool==="users") rows=rows.filter(n=>n.pool==="users"||n.pool==="both");
+  const exclusions=h("textarea",{"aria-label":"Правила исключения",placeholder:"name:лимит\nserver:limited.example.com\ntag:n-1234567890"},(SET?.values?.node_exclusions||[]).join("\n"));
   return h("div",{},
-    h("div",{class:"hint"},"Узлы, которые получены из подписок канала админов (по умолчанию) и из подписок канала пользователей. Закрепление действует на балансировщики админов."),
+    outboundControls(s,false),
+    DATA.role==="panel"?null:h("div",{class:"card"},h("h2",{},"Исключения из пула"),
+      h("div",{class:"hint"},"Одно правило на строку. name: и server: ищут фрагмент названия или адреса без учёта регистра. tag: исключает узел по точному тегу из таблицы. Правила действуют на оба канала и их проверки."),
+      exclusions,quick("Сохранить правила",async()=>{
+        await save({node_exclusions:lines(exclusions.value)});
+        setTimeout(load,1000);
+      })),
     h("div",{class:"row",style:"margin-bottom:12px"},
       h("input",{class:"grow",id:"nodeq",placeholder:"поиск по названию, адресу, стране",value:nodeFilter,oninput:e=>{nodeFilter=e.target.value; render(); const i=$("#nodeq"); i.focus(); i.setSelectionRange(99,99);}}),
       h("select",{style:"width:auto",onchange:e=>{nodeState=e.target.value;render();}},
-        [["all","все"],["allowed","допущены и живы"],["excluded","исключены по стране"],["dead","не работают"]].map(([v,t])=>h("option",{value:v,selected:v===nodeState},t))),
+        [["all","все"],["allowed","допущены и живы"],["excluded","исключены"],["dead","не работают"]].map(([v,t])=>h("option",{value:v,selected:v===nodeState},t))),
       h("select",{style:"width:auto",onchange:e=>{nodePool=e.target.value;render();}},
         [["all","оба пула"],["admin","пул админов"],["users","пул пользователей"]].map(([v,t])=>h("option",{value:v,selected:v===nodePool},t))),
       h("span",{class:"muted"},rows.length+" из "+(s.nodes||[]).length)),
@@ -882,7 +924,6 @@ VIEWS.channel=function(){
   const pool=allNodes.filter(n=>n.pool==="users"||n.pool==="both");
   const aliveN=pool.filter(n=>n.score>0&&n.allowed).length;
   const members=USERS.filter(u=>u.channel==="users");
-  const modes=(snap.modes||[]).filter(m=>poolMode(m.mode));
   const own=srcs.length>0;
   const saveSrcs=async(list,msg)=>{ try{ SET=await api("PUT","/api/settings",{users_subscriptions:list}); toast(msg||"Сохранено. Узлы появятся после скачивания подписок"); if(list.length) api("POST","/api/refresh",{}).catch(()=>{}); render(); setTimeout(load,2500); }catch(e){ toast(e.message,true); } };
   const add=h("textarea",{style:"min-height:74px",placeholder:"https://провайдер.example/sub/токен — подписка\nvless://… или trojan://… — отдельный сервер\n(можно сразу несколько, по одному на строку)"});
@@ -897,9 +938,7 @@ VIEWS.channel=function(){
       card("Узлов в пуле",own?(pool.length+(pool.length?" · живых "+aliveN:"")):"—",own&&aliveN?"ok":""),
       card("Работает на",own?"своём пуле":"пуле админов","muted")),
     own?null:h("div",{class:"box"},h("b",{class:"warn"},"Свой пул не задан. "),"Пока список серверов ниже пуст, люди канала используют узлы админов. Добавьте подписку или серверы — и у канала появится собственный пул."),
-    h("div",{class:"card"},h("h2",{},"Балансировщики канала"),
-      h("div",{class:"grid",style:"margin-bottom:0"},modes.length?modes.map(m=>card(m.title.replace(/^пользователи:\s*/i,""),m.node||"нет",m.node?"":"bad")):h("div",{class:"hint"},"Появятся после первой проверки узлов канала.")),
-      h("div",{class:"hint"},"Ссылки этих балансировщиков человек находит в своей подписке и кабинете. Узел для каждого режима выбирается автоматически по качеству.")),
+    outboundControls(snap,true),
     h("div",{class:"card"},h("h2",{},"Серверы канала"),
       h("div",{class:"hint"},"Отдельные настройки второго балансировщика. Добавьте подписку провайдера (адрес https://) или один сервер ссылкой (vless://, vmess://, trojan://, ss://, hysteria2://). Исходные адреса людям не показываются."),
       srcs.length?h("div",{class:"tw"},h("table",{},h("tr",{},["№","Тип","Источник",""].map(t=>h("th",{},t))),srcRows)):h("div",{class:"hint"},"Источников пока нет."),
@@ -908,7 +947,7 @@ VIEWS.channel=function(){
         h("button",{class:"b",onclick:()=>{ const l=lines(add.value); if(!l.length) return toast("Введите подписку или ссылку",true); saveSrcs(srcs.concat(l.filter(x=>!srcs.includes(x))),"Добавлено"); }},"Добавить"),
         h("button",{class:"b s",onclick:()=>act("/api/refresh")},"Скачать подписки сейчас"),
         srcs.length?h("button",{class:"b d",onclick:()=>{ if(confirm("Убрать все источники? Канал вернётся на пул админов.")) saveSrcs([],"Список очищен"); }},"Очистить список"):null)),
-    DATA.role==="panel"?null:h("div",{},h("div",{class:"sec"},h("h3",{},"Узлы пула пользователей ("+pool.length+")")),nodeTable(pool,{nopin:true})),
+    DATA.role==="panel"?null:h("div",{},h("div",{class:"sec"},h("h3",{},"Узлы пула пользователей ("+pool.length+")")),nodeTable(pool)),
     h("div",{class:"card"},h("h2",{},"Куда попадают новые люди"),
       h("div",{class:"hint"},"Кто регистрируется на сайте, получает этот канал. Канал любого человека можно изменить в его карточке (вкладка «Сводка»)."),
       h("div",{class:"row"},siteCh,h("button",{class:"b",onclick:savePart(()=>({site_channel:siteCh.value}))},"Сохранить"))),

@@ -111,11 +111,13 @@ func (st *NodeState) recompute() {
 }
 
 type Checker struct {
-	cfg    *Config
-	store  *Store
-	core   *Core
-	notify *Notifier
+	cfg         *Config
+	store       *Store
+	core        *Core
+	notify      *Notifier
+	reconfigure func()
 
+	evalMu   sync.Mutex
 	mu       sync.RWMutex
 	states   map[string]*NodeState
 	current  string
@@ -131,8 +133,6 @@ type Checker struct {
 	rows []CheckRow
 
 	watchFails int // only touched by the watchdog goroutine
-
-	pinned string // node ID chosen by the operator; used while it is healthy and allowed
 
 	modeCur  map[string]string // extra balancer modes: node ID each one is on
 	modeCand map[string]string
@@ -209,7 +209,7 @@ func (c *Checker) pick(f func(*NodeState) bool) []*Node {
 	defer c.mu.RUnlock()
 	var out []*Node
 	for _, st := range c.states {
-		if f(st) {
+		if c.cfg.excluded(st.Node) == "" && f(st) {
 			out = append(out, st.Node)
 		}
 	}
@@ -370,6 +370,9 @@ func (c *Checker) tier1(ctx context.Context) {
 	var mu sync.Mutex
 	var all []res
 	forEach(nodes, 100, func(n *Node) {
+		if c.cfg.excluded(n) != "" {
+			return
+		}
 		start := time.Now()
 		conn, err := (&net.Dialer{Timeout: 4 * time.Second}).DialContext(ctx, "tcp", net.JoinHostPort(n.Server, strconv.Itoa(n.Port)))
 		r := res{n: n, ok: err == nil, ms: int(time.Since(start).Milliseconds())}
@@ -423,6 +426,9 @@ func (c *Checker) tier2(ctx context.Context) {
 	urls := c.cfg.getProbeURLs()
 	need := (len(urls) + 2) / 2 // majority of targets must answer
 	forEach(nodes, c.cfg.Tier2Concurrency, func(n *Node) {
+		if c.cfg.excluded(n) != "" {
+			return
+		}
 		var oks []float64
 		var rows []CheckRow
 		for _, u := range urls {
@@ -496,7 +502,7 @@ func (c *Checker) tier3(ctx context.Context) {
 	var cs []cand
 	for id, st := range c.states {
 		// speed is only worth measuring for nodes that may carry user traffic
-		if st.score <= 0 || !st.Node.Allowed(c.cfg) {
+		if st.score <= 0 || !st.Node.balancerAllowed(c.cfg) {
 			continue
 		}
 		_, at := st.lastSpeed()
@@ -531,6 +537,9 @@ func (c *Checker) tier3(ctx context.Context) {
 	c.mu.RUnlock()
 	gen := c.core.Gen()
 	for _, n := range nodes {
+		if c.cfg.excluded(n) != "" {
+			continue
+		}
 		if ctx.Err() != nil || c.core.Gen() != gen {
 			break
 		}
@@ -572,12 +581,12 @@ func (c *Checker) watch(ctx context.Context) {
 	c.mu.RLock()
 	st := c.states[c.current]
 	var tag, name string
-	if st != nil {
+	if st != nil && c.cfg.excluded(st.Node) == "" {
 		tag, name = st.Node.Tag(), st.Node.Name
 	}
 	c.mu.RUnlock()
 	probeURLs := c.cfg.getProbeURLs()
-	if st == nil || len(probeURLs) == 0 {
+	if tag == "" || len(probeURLs) == 0 {
 		return
 	}
 	gen := c.core.Gen()
@@ -628,16 +637,9 @@ func better(a, b *NodeState) bool {
 }
 
 func (c *Checker) decideLocked(cycle bool) (target *Node, reason string, none bool) {
-	// A node pinned by the operator wins while it is healthy and allowed. If it is not,
-	// automatic selection takes over (the pin stays and applies again when the node recovers).
-	if c.pinned != "" {
-		if ps := c.states[c.pinned]; ps != nil && ps.score > 0 && ps.Node.Allowed(c.cfg) {
-			c.candID, c.candCnt = "", 0
-			if c.current != c.pinned {
-				return ps.Node, "pinned", false
-			}
-			return nil, "", false
-		}
+	if handled, n, why := c.boundNode("", c.current); handled {
+		c.candID, c.candCnt = "", 0
+		return n, why, false
 	}
 	var best, bestAny *NodeState
 	unchecked := 0
@@ -646,10 +648,13 @@ func (c *Checker) decideLocked(cycle bool) (target *Node, reason string, none bo
 	issue := map[string]string{}
 	inPool := c.inPool(chanAdmin)
 	for _, st := range c.states {
+		if c.cfg.excluded(st.Node) != "" || !inPool(st) {
+			continue
+		}
 		if len(st.win) == 0 {
 			unchecked++
 		}
-		if st.score <= 0 || !st.Node.Allowed(c.cfg) || !inPool(st) {
+		if st.score <= 0 || !st.Node.Allowed(c.cfg) {
 			continue // dead, or its exit country is unknown/censored: never carry user traffic
 		}
 		if better(st, bestAny) {
@@ -671,7 +676,7 @@ func (c *Checker) decideLocked(cycle bool) (target *Node, reason string, none bo
 		return nil, "", len(c.states) > 0 && unchecked == 0
 	}
 	cur := c.states[c.current]
-	if cur == nil || cur.score <= 0 || !cur.Node.Allowed(c.cfg) || !inPool(cur) {
+	if cur == nil || cur.score <= 0 || !cur.Node.balancerAllowed(c.cfg) || !inPool(cur) {
 		c.candID, c.candCnt = "", 0
 		return best.Node, "failover", false
 	}
@@ -709,6 +714,11 @@ func (c *Checker) decideLocked(cycle bool) (target *Node, reason string, none bo
 }
 
 func (c *Checker) evaluate(cycle bool) {
+	c.evalMu.Lock()
+	defer c.evalMu.Unlock()
+	if c.cfg.Role == "panel" {
+		return
+	}
 	c.adoptModes()
 	c.mu.Lock()
 	target, reason, none := c.decideLocked(cycle)
@@ -763,24 +773,27 @@ func (c *Checker) switchTo(n *Node, reason string) {
 // After a sing-box reload/restart the selector falls back to its default;
 // make sure it matches the node we decided on.
 func (c *Checker) reconcileSelector() {
+	c.evalMu.Lock()
+	defer c.evalMu.Unlock()
 	c.mu.RLock()
-	st := c.states[c.current]
-	c.mu.RUnlock()
-	if st == nil {
-		return
-	}
-	if now, err := c.core.Selected(); err == nil && now != st.Node.Tag() {
-		_ = c.core.Select(st.Node.Tag())
-	}
-	for _, m := range balModes {
-		c.mu.RLock()
-		ms := c.states[c.modeCur[m]]
-		c.mu.RUnlock()
-		if ms == nil {
-			continue
+	tags := make(map[string]string, len(allModes))
+	for _, mode := range allModes {
+		id := c.modeCur[mode]
+		if mode == "" {
+			id = c.current
 		}
-		if now, err := c.core.SelectedMode(m); err == nil && now != ms.Node.Tag() {
-			_ = c.core.SelectMode(m, ms.Node.Tag())
+		b := c.cfg.binding(mode)
+		if b.Policy == policyManual {
+			id = b.Node
+		}
+		if st := c.states[id]; st != nil && st.Node.balancerAllowed(c.cfg) && c.inPool(modeChannel(mode))(st) {
+			tags[mode] = st.Node.Tag()
+		}
+	}
+	c.mu.RUnlock()
+	for mode, tag := range tags {
+		if now, err := c.core.SelectedMode(mode); err == nil && now != tag {
+			_ = c.core.SelectMode(mode, tag)
 		}
 	}
 }
@@ -810,6 +823,7 @@ type NodeView struct {
 	ExitIP      string            `json:"exit_ip"`
 	Pool        string            `json:"pool"`    // "admin", "users" or "both": in whose list of subscriptions the node was seen
 	Allowed     bool              `json:"allowed"` // may carry user traffic (exit country known and not censored)
+	Exclusion   string            `json:"exclusion,omitempty"`
 }
 
 type Snapshot struct {
@@ -823,10 +837,13 @@ type Snapshot struct {
 
 // ModeView is the node a balancer mode sends users through right now.
 type ModeView struct {
-	Mode  string `json:"mode"` // "" (current), "speed", "ping"
-	Title string `json:"title"`
-	Node  string `json:"node"`
-	Tag   string `json:"tag"`
+	Mode      string `json:"mode"` // "" (current), "speed", "ping"
+	Title     string `json:"title"`
+	Node      string `json:"node"`
+	Tag       string `json:"tag"`
+	Policy    string `json:"policy,omitempty"`
+	BoundTag  string `json:"bound_tag,omitempty"`
+	BoundNode string `json:"bound_node,omitempty"`
 }
 
 func (c *Checker) Snapshot() Snapshot {
@@ -836,10 +853,8 @@ func (c *Checker) Snapshot() Snapshot {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	s := Snapshot{NetDown: down, Switches: c.switches}
-	if st := c.states[c.current]; st != nil {
-		s.Current = st.Node.Name
-	}
-	if st := c.states[c.pinned]; st != nil {
+	mainBinding := c.cfg.binding("")
+	if st := c.states[mainBinding.Node]; st != nil {
 		s.Pinned = st.Node.Name
 	}
 	for _, m := range panelModes(c.cfg) {
@@ -847,21 +862,33 @@ func (c *Checker) Snapshot() Snapshot {
 		if m != "" {
 			id = c.modeCur[m]
 		}
-		mv := ModeView{Mode: m, Title: modeTitle(m)}
-		if st := c.states[id]; st != nil {
+		b := c.cfg.binding(m)
+		mv := ModeView{Mode: m, Title: modeTitle(m), Policy: b.Policy}
+		if b.Node != "" {
+			mv.BoundTag = "n-" + b.Node[:10]
+			if st := c.states[b.Node]; st != nil {
+				mv.BoundNode = st.Node.Name
+			}
+		}
+		if st := c.states[id]; st != nil && st.Node.balancerAllowed(c.cfg) &&
+			c.inPool(modeChannel(m))(st) && (b.Policy != policyManual || id == b.Node) {
 			mv.Node, mv.Tag = st.Node.Name, st.Node.Tag()
+			if m == "" {
+				s.Current = mv.Node
+			}
 		}
 		s.Modes = append(s.Modes, mv)
 	}
 	for id, st := range c.states {
+		excluded := c.cfg.excluded(st.Node)
 		s.Nodes = append(s.Nodes, NodeView{
 			Tag: st.Node.Tag(), Name: st.Node.Name, Server: st.Node.Server, Type: st.Node.Type,
 			Score: st.score, LatencyMS: st.ewma, SuccessRate: st.sr, JitterMS: st.jitter,
 			SpeedKbps: st.speedKbps, SpeedHist: append([]SpeedPoint(nil), st.speedHist...), SpeedErr: st.speedErr,
 			SpeedAt: unixOrZero(st.speedAt()), SpeedTry: unixOrZero(st.speedTry), CheckAt: unixOrZero(st.checkAt), Services: copySvc(st.svc),
-			Quality: c.qualityIssue(st, time.Now(), c.cfg.getMinSpeed(), c.cfg.getRequired()), Current: id == c.current, Modes: c.modesOn(id), Pinned: id == c.pinned,
+			Quality: c.qualityIssue(st, time.Now(), c.cfg.getMinSpeed(), c.cfg.getRequired()), Current: id == c.current && s.Current != "", Modes: c.modesOn(id), Pinned: id == mainBinding.Node,
 			Quarantined: time.Now().Before(st.quarantine) || (st.Node.ExitCountry != "" && c.cfg.exitCheckOn() && c.cfg.isBlocked(st.Node.ExitCountry)),
-			ExitCountry: st.Node.ExitCountry, ExitIP: st.Node.ExitIP, Allowed: st.Node.Allowed(c.cfg), Pool: nodePool(st.Node),
+			ExitCountry: st.Node.ExitCountry, ExitIP: st.Node.ExitIP, Allowed: excluded == "" && st.Node.Allowed(c.cfg), Pool: nodePool(st.Node), Exclusion: excluded,
 		})
 	}
 	sort.Slice(s.Nodes, func(i, j int) bool { return s.Nodes[i].Score > s.Nodes[j].Score })
@@ -876,7 +903,7 @@ func (c *Checker) WriteMetrics(w io.Writer) {
 		if n.Score > 0 && n.Allowed {
 			healthy++
 		}
-		if !n.Allowed {
+		if !n.Allowed && n.Exclusion == "" {
 			blocked++
 		}
 	}
@@ -906,14 +933,21 @@ func (c *Checker) FindNode(q string) (*NodeState, error) {
 	defer c.mu.RUnlock()
 	lq := strings.ToLower(q)
 	var partial []*NodeState
+	var exact []*NodeState
 	for _, st := range c.states {
 		n := st.Node
-		if n.Tag() == q || n.ID == q || (len(q) >= 6 && strings.HasPrefix(n.ID, q)) || strings.EqualFold(n.Name, q) {
+		if n.Tag() == q || n.ID == q {
 			return st, nil
+		}
+		if (len(q) >= 6 && strings.HasPrefix(n.ID, q)) || strings.EqualFold(n.Name, q) {
+			exact = append(exact, st)
 		}
 		if strings.Contains(strings.ToLower(n.Name), lq) || strings.Contains(strings.ToLower(n.Server), lq) {
 			partial = append(partial, st)
 		}
+	}
+	if len(exact) > 0 {
+		partial = exact
 	}
 	switch len(partial) {
 	case 0:
@@ -924,33 +958,26 @@ func (c *Checker) FindNode(q string) (*NodeState, error) {
 	return nil, fmt.Errorf("под %q подходит %d узлов, уточните (имя целиком или tag из `nodes`)", q, len(partial))
 }
 
-// Pin makes the operator's choice the current node (if it can carry traffic).
-func (c *Checker) Pin(q string) (*Node, error) {
-	st, err := c.FindNode(q)
+func (c *Checker) bindingNode(mode, query, policy string) (*Node, error) {
+	st, err := c.FindNode(query)
 	if err != nil {
 		return nil, err
 	}
-	c.mu.Lock()
-	if st.score <= 0 {
-		c.mu.Unlock()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.states[st.Node.ID] != st || !c.inPool(modeChannel(mode))(st) {
+		return nil, fmt.Errorf("узел вне пула выбранного балансировщика")
+	}
+	if rule := c.cfg.excluded(st.Node); rule != "" {
+		return nil, fmt.Errorf("узел исключён из пула по правилу %s", rule)
+	}
+	if policy == policyPin && st.score <= 0 {
 		return nil, fmt.Errorf("узел «%s» сейчас не работает (оценка 0)", st.Node.Name)
 	}
 	if !st.Node.Allowed(c.cfg) {
-		c.mu.Unlock()
 		return nil, fmt.Errorf("узел «%s» не допущен: выход %q запрещён или не определён", st.Node.Name, st.Node.ExitCountry)
 	}
-	c.pinned = st.Node.ID
-	n := st.Node
-	c.mu.Unlock()
-	c.evaluate(false)
-	return n, nil
-}
-
-func (c *Checker) Unpin() {
-	c.mu.Lock()
-	c.pinned = ""
-	c.mu.Unlock()
-	c.evaluate(false)
+	return st.Node, nil
 }
 
 // ForceGeo forgets every measured exit age so the countries are measured again right away.

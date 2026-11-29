@@ -264,7 +264,7 @@ func (s *Store) LogSwitch(ctx context.Context, from, to, reason string) {
 
 func (s *Store) LastSelected(ctx context.Context) string {
 	var id string
-	if err := s.pool.QueryRow(ctx, `SELECT to_node FROM switches WHERE reason NOT LIKE 'speed:%' AND reason NOT LIKE 'ping:%' AND reason NOT LIKE 'spread:%' AND reason NOT LIKE 'u:%' AND reason NOT LIKE 'u-%' ORDER BY ts DESC LIMIT 1`).Scan(&id); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT to_node FROM switches WHERE reason NOT LIKE '%:%' ORDER BY ts DESC LIMIT 1`).Scan(&id); err != nil {
 		return ""
 	}
 	return id

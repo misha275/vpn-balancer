@@ -57,7 +57,11 @@ func TestUIDemo(t *testing.T) {
 			Services: map[string]SvcRes{"telegram": {OK: false, T: ago(10 * time.Minute), Fails: 2, Err: "tcp://149.154.167.51:443: closed right after connect: EOF"}, "youtube": {OK: true, MS: 300, T: ago(10 * time.Minute)}}},
 	}
 	outer.HandleFunc("GET /api/overview", a.auth(func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]any{"snapshot": map[string]any{"nodes": nodes, "modes": []ModeView{{"", "текущий", "🇩🇪 Frankfurt 1", ""}, {"speed", "лучшая скорость", "🇩🇪 Frankfurt 1", ""}, {"ping", "лучший пинг", "🇳🇱 Amsterdam slow", ""}}}, "switches": []any{}, "ready": true})
+		writeJSON(w, 200, map[string]any{"snapshot": map[string]any{"nodes": nodes, "modes": []ModeView{
+			{Title: "текущий", Node: "🇩🇪 Frankfurt 1", Tag: "n-a"},
+			{Mode: "speed", Title: "лучшая скорость", Node: "🇩🇪 Frankfurt 1", Tag: "n-a"},
+			{Mode: "ping", Title: "лучший пинг", Node: "🇳🇱 Amsterdam slow", Tag: "n-b"},
+		}}, "switches": []any{}, "ready": true})
 	}))
 	outer.HandleFunc("GET /api/wg", a.auth(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, wgView{Port: 51820, Network: "10.77.0.0/24", ServerIP: "10.77.0.1", ServerKey: "uXk3w0nQ9bJt1Zr7mC5dYh2LpA8sVfEoG4iTqNcRb1M=", Running: true,

@@ -43,7 +43,7 @@ func (c *Checker) modePool(now time.Time, ch string) []*NodeState {
 	var good, any []*NodeState
 	in := c.inPool(ch)
 	for _, st := range c.states {
-		if st.score <= 0 || !st.Node.Allowed(c.cfg) || !in(st) {
+		if st.score <= 0 || !st.Node.balancerAllowed(c.cfg) || !in(st) {
 			continue
 		}
 		any = append(any, st)
@@ -107,6 +107,10 @@ func (c *Checker) modeBest(mode string, pool []*NodeState, now time.Time) *NodeS
 // decideModeLocked is the choice for one extra mode (c.mu is held). A dead or unsuitable node is replaced at once;
 // a better one has to be clearly better for several check cycles in a row, like for the main balancer.
 func (c *Checker) decideModeLocked(mode string, cycle bool) (target *Node, reason string) {
+	if handled, n, why := c.boundNode(mode, c.modeCur[mode]); handled {
+		c.modeCand[mode], c.modeCnt[mode] = "", 0
+		return n, why
+	}
 	now := time.Now()
 	pool := c.modePool(now, modeChannel(mode))
 	if len(pool) == 0 {
@@ -118,7 +122,7 @@ func (c *Checker) decideModeLocked(mode string, cycle bool) (target *Node, reaso
 	}
 	best := c.modeBest(mode, pool, now)
 	cur := c.states[c.modeCur[mode]]
-	if cur == nil || cur.score <= 0 || !cur.Node.Allowed(c.cfg) || !c.inPool(modeChannel(mode))(cur) {
+	if cur == nil || cur.score <= 0 || !cur.Node.balancerAllowed(c.cfg) || !c.inPool(modeChannel(mode))(cur) {
 		c.modeCand[mode], c.modeCnt[mode] = "", 0
 		return best.Node, "failover"
 	}
@@ -168,6 +172,24 @@ func (c *Checker) decideModeLocked(mode string, cycle bool) (target *Node, reaso
 	return nil, ""
 }
 
+// boundNode applies the operator's choice with c.mu held.
+func (c *Checker) boundNode(mode, current string) (handled bool, target *Node, reason string) {
+	b := c.cfg.binding(mode)
+	st := c.states[b.Node]
+	if st != nil && st.Node.balancerAllowed(c.cfg) && c.inPool(modeChannel(mode))(st) &&
+		(b.Policy == policyManual || st.score > 0) {
+		if current != b.Node {
+			reason = "pinned"
+			if b.Policy == policyManual {
+				reason = "manual"
+			}
+			return true, st.Node, reason
+		}
+		return true, nil, ""
+	}
+	return b.Policy == policyManual, nil, ""
+}
+
 // adoptModes learns which node each extra selector is on (after a restart of the controller the gateway keeps its state).
 func (c *Checker) adoptModes() {
 	for _, m := range balModes {
@@ -185,6 +207,7 @@ func (c *Checker) adoptModes() {
 		for id, st := range c.states {
 			if st.Node.Tag() == tag && c.modeCur[m] == "" {
 				c.modeCur[m] = id
+				c.cfg.setModeDefault(m, tag)
 			}
 		}
 		c.mu.Unlock()

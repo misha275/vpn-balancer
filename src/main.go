@@ -31,7 +31,9 @@ type Config struct {
 	Subscriptions []string `yaml:"subscriptions"`
 	// UsersSubscriptions feed the second pool of nodes: the channel of the service's people (see modes.go).
 	UsersSubscriptions []string `yaml:"users_subscriptions"`
-	SiteChannel        string   `yaml:"site_channel"` // channel of the people who register on the site: users (default) or admin
+	NodeExclusions     []string `yaml:"node_exclusions"`
+	outboundBindings   map[string]outboundBinding
+	SiteChannel        string `yaml:"site_channel"` // channel of the people who register on the site: users (default) or admin
 	// the service around the balancer (service_config.go)
 	RefBonusDays    *int          `yaml:"ref_bonus_days"`       // days for the one who invited a person that paid (default 7)
 	RefBonusPercent int           `yaml:"ref_bonus_percent"`    // percent of his first payment that goes to the balance of the one who invited
@@ -134,6 +136,7 @@ type Config struct {
 	GeoBlockedTTL    time.Duration `yaml:"geo_blocked_ttl"` // how soon to re-measure a node that exits in a blocked country
 	blocked          map[string]bool
 	mu               sync.RWMutex // guards the settings that can be changed at runtime (see settings.go)
+	settingsMu       sync.Mutex   // serializes reading and writing persisted settings in this process
 
 	// node_identity: endpoint (default) merges links with identical connection parameters into one node;
 	// link keeps every link of a subscription as a separate node.
@@ -183,6 +186,9 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	c := &Config{}
 	if err := yaml.Unmarshal(raw, c); err != nil {
+		return nil, err
+	}
+	if c.NodeExclusions, err = normalizeExclusions(c.NodeExclusions); err != nil {
 		return nil, err
 	}
 	if v := os.Getenv("DATABASE_URL"); v != "" {
@@ -595,6 +601,13 @@ func run(ctx context.Context, cfg *Config, st *Store) {
 	col := NewCollector(st, core, ctrlLogs)
 	go col.Run(ctx)
 	chk := NewChecker(cfg, st, core, notify)
+	kick := make(chan struct{}, 1)
+	chk.reconfigure = func() {
+		select {
+		case kick <- struct{}{}:
+		default:
+		}
+	}
 	col.SetOnSpread(chk.AddSpreadBytes)
 	subs := &Subs{cfg: cfg, store: st, notify: notify, fails: map[string]int{}}
 	refreshCh := make(chan struct{}, 1)
@@ -608,7 +621,10 @@ func run(ctx context.Context, cfg *Config, st *Store) {
 			default:
 			}
 		}
-		go chk.evaluate(false)
+		chk.reconfigure()
+		if cfg.Role != "panel" {
+			go chk.evaluate(false)
+		}
 	})
 	adminToken, err := st.AdminToken(ctx)
 	if err != nil {
@@ -706,14 +722,8 @@ func run(ctx context.Context, cfg *Config, st *Store) {
 	}()
 
 	// reconcile DB (nodes, users) -> sing-box config
-	kick := make(chan struct{}, 1)
 	if cfg.Role == "balancer" {
-		go BalancerSyncLoop(ctx, cfg, st, notify, func() {
-			select {
-			case kick <- struct{}{}:
-			default:
-			}
-		})
+		go BalancerSyncLoop(ctx, cfg, st, notify, chk.reconfigure)
 	}
 	go func() {
 		t := time.NewTicker(30 * time.Second)
@@ -747,6 +757,7 @@ func run(ctx context.Context, cfg *Config, st *Store) {
 			if applied {
 				core.WaitReady(ctx, 30*time.Second)
 				chk.SyncNodes(act)
+				go chk.evaluate(false)
 			}
 		}
 	}()

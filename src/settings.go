@@ -83,6 +83,10 @@ type settingDef struct {
 	get   func(c *Config) any // called under the read lock
 }
 
+func init() {
+	settingDefs = append(settingDefs, outboundSettings()...)
+}
+
 func httpURLs(vals []string, name string, min, max int) error {
 	if len(vals) < min || len(vals) > max {
 		return fmt.Errorf("%s: expected %d to %d addresses, got %d", name, min, max, len(vals))

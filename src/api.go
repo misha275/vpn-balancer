@@ -9,6 +9,7 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -178,6 +179,8 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, 400, err)
 		return
 	}
+	a.cfg.settingsMu.Lock()
+	defer a.cfg.settingsMu.Unlock()
 	for k, raw := range m {
 		if err := a.store.PutSetting(r.Context(), k, raw); err != nil {
 			apiErr(w, 500, err)
@@ -215,6 +218,15 @@ func (a *API) afterSettings(m map[string]json.RawMessage) {
 	}
 	if _, ok := m["blocked_exit_countries"]; ok {
 		go a.chk.evaluate(false)
+	}
+	for key := range m {
+		if key == "node_exclusions" || strings.HasPrefix(key, "outbound_") {
+			if a.chk.reconfigure != nil {
+				a.chk.reconfigure()
+			}
+			go a.chk.evaluate(false)
+			break
+		}
 	}
 }
 
@@ -447,20 +459,55 @@ func (a *API) delUser(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) pin(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Node string `json:"node"`
+		Node   string `json:"node"`
+		Mode   string `json:"mode"`
+		Policy string `json:"policy"`
 	}
-	json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in)
-	if strings.TrimSpace(in.Node) == "" {
-		a.chk.Unpin()
-		writeJSON(w, 200, map[string]string{"ok": "закрепление снято, выбор автоматический"})
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
+		apiErr(w, 400, fmt.Errorf("ожидается JSON {node, mode, policy}"))
 		return
 	}
-	n, err := a.chk.Pin(in.Node)
-	if err != nil {
+	key := outboundKey(in.Mode)
+	if !slices.Contains(allModes, in.Mode) {
+		apiErr(w, 400, fmt.Errorf("неизвестный балансировщик %q", in.Mode))
+		return
+	}
+	if a.cfg.Role == "panel" {
+		apiErr(w, 409, fmt.Errorf("выходные узлы настраиваются на контроллере балансировщика"))
+		return
+	}
+	msg := "включён автоматический выбор"
+	binding := outboundBinding{}
+	if strings.TrimSpace(in.Node) != "" {
+		if in.Policy == "" {
+			in.Policy = policyPin // compatibility with switch and the old panel
+		}
+		if in.Policy != policyPin && in.Policy != policyManual {
+			apiErr(w, 400, fmt.Errorf("доступны policy: pin или manual"))
+			return
+		}
+		n, err := a.chk.bindingNode(in.Mode, in.Node, in.Policy)
+		if err != nil {
+			apiErr(w, 400, err)
+			return
+		}
+		binding = outboundBinding{Node: n.ID, Policy: in.Policy}
+		msg = "сохранён выбор узла «" + n.Name + "»"
+	}
+	raw, _ := json.Marshal(binding)
+	a.cfg.settingsMu.Lock()
+	defer a.cfg.settingsMu.Unlock()
+	if err := a.store.PutSetting(r.Context(), key, raw); err != nil {
+		apiErr(w, 500, err)
+		return
+	}
+	m := map[string]json.RawMessage{key: raw}
+	if err := a.cfg.ApplySettings(m); err != nil {
 		apiErr(w, 400, err)
 		return
 	}
-	writeJSON(w, 200, map[string]string{"ok": "закреплён узел «" + n.Name + "»"})
+	a.afterSettings(m)
+	writeJSON(w, 200, map[string]string{"ok": msg})
 }
 
 func (a *API) doRefresh(w http.ResponseWriter, r *http.Request) {
@@ -478,6 +525,8 @@ func (a *API) recheck(w http.ResponseWriter, r *http.Request) {
 func WatchSettings(ctx context.Context, cfg *Config, st *Store, onChange func(map[string]json.RawMessage)) {
 	last := ""
 	apply := func() {
+		cfg.settingsMu.Lock()
+		defer cfg.settingsMu.Unlock()
 		m, stamp, err := st.LoadSettings(ctx)
 		if err != nil || stamp == last {
 			return

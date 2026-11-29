@@ -25,17 +25,20 @@ import (
 // gateway (see gateway.go), which switches to it without cutting open connections.
 // It also talks to the Clash API of the instance that is live now.
 type Core struct {
-	cfg        *Config
-	gw         Gateway
-	eng        *Engine // set when the gateway runs inside this process
-	mu         sync.Mutex
-	applied    string
-	hadProxy   bool    // the applied config had at least one node allowed to carry user traffic
-	active     []*Node // nodes that are really in the applied config
-	lastReload time.Time
-	lastUsers  map[string]string // name -> uuid of the applied config
-	lastPolicy []byte            // rules and default action of the applied config
-	http       *http.Client
+	cfg           *Config
+	gw            Gateway
+	eng           *Engine // set when the gateway runs inside this process
+	mu            sync.Mutex
+	applied       string
+	hadProxy      bool    // the applied config had at least one node allowed to carry user traffic
+	active        []*Node // nodes that are really in the applied config
+	lastReload    time.Time
+	lastUsers     map[string]string // name -> uuid of the applied config
+	lastPolicy    []byte            // rules and default action of the applied config
+	lastSelection string
+	lastExcluded  map[string]bool
+	lastManual    map[string]string
+	http          *http.Client
 
 	addrMu sync.RWMutex
 	clash  string // host:port of the Clash API of the live instance
@@ -152,7 +155,7 @@ func (c *Core) cfgPath() string { return filepath.Join(c.cfg.WorkDir, "config.js
 func fingerprint(nodes []*Node, users []User) string {
 	ids := make([]string, 0, len(nodes))
 	for _, n := range nodes {
-		ids = append(ids, n.ID)
+		ids = append(ids, n.ID+":"+nodePool(n))
 	}
 	sort.Strings(ids) // order of the DB result must not cause needless reloads
 	h := sha256.New()
@@ -249,17 +252,37 @@ func tightens(oldRules, newRules []RuleCfg, oldDef, newDef string) bool {
 // the new config next to the old one (see gateway.go). They are cut early (urgent) only when the change
 // withdraws something: a user, the node they are using, or a new block rule.
 func (c *Core) Apply(nodes []*Node, users []User, def string) (active []*Node, applied bool, err error) {
-	fp := fingerprint(nodes, users) + "|" + c.policySig(nodes) + "|wg:" + c.cfg.wgSig() + "|modes:1|front:" + cfg0front(c.cfg) + "|ext:" + c.cfg.extSig()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	exclusions, bindings := c.cfg.outboundPolicy()
+	var excluded []string
+	excludedIDs := make(map[string]bool)
+	for _, n := range nodes {
+		if n.exclusion(exclusions) != "" {
+			excluded = append(excluded, n.ID)
+			excludedIDs[n.ID] = true
+		}
+	}
+	sort.Strings(excluded)
+	manual := make(map[string]string)
+	for mode, binding := range bindings {
+		if binding.Policy == policyManual {
+			manual[mode] = binding.Node
+		}
+	}
+	bindingData, _ := json.Marshal(manual)
+	selection := string(bindingData) + "|" + strings.Join(excluded, ",")
+	wgSig := c.cfg.wgSig()
+	fp := fingerprint(nodes, users) + "|" + c.policySig(nodes) + "|modes:2|front:" + cfg0front(c.cfg) + "|ext:" + c.cfg.extSig() + "|selection:" + selection + "|wg:" + wgSig
 	if fp == c.applied {
 		return c.active, false, nil
 	}
 	// The pause between switches keeps the CPU calm (every switch starts a sing-box with all nodes). It does
 	// not apply while no node may carry traffic: users are rejected anyway, so the first allowed node
 	// (for example right after the exit country was measured) goes live at once.
-	wgChanged := c.applied != "" && !strings.HasSuffix(c.applied, "|wg:"+c.cfg.wgSig()) // a new router must not wait for the pause
-	if c.applied != "" && c.hadProxy && !wgChanged && time.Since(c.lastReload) < c.cfg.MinReload {
+	wgChanged := c.applied != "" && !strings.HasSuffix(c.applied, "|wg:"+wgSig)
+	selectionChanged := c.applied != "" && c.lastSelection != selection
+	if c.applied != "" && c.hadProxy && !wgChanged && !selectionChanged && time.Since(c.lastReload) < c.cfg.MinReload {
 		return c.active, false, nil // retried on the next reconcile tick
 	}
 	// A restarted controller finds the gateway running the very same config: nothing to switch.
@@ -277,6 +300,8 @@ func (c *Core) Apply(nodes []*Node, users []User, def string) (active []*Node, a
 					}
 				}
 				c.commit(fp, active, users, st)
+				c.lastSelection = selection
+				c.lastExcluded, c.lastManual = excludedIDs, manual
 				c.lastReload = st.AppliedAt
 				log.Printf("core: the gateway already runs this configuration (%d nodes), nothing to switch", len(active))
 				return active, true, nil
@@ -289,7 +314,7 @@ func (c *Core) Apply(nodes []*Node, users []User, def string) (active []*Node, a
 	tmp := c.cfgPath() + ".new"
 	var data []byte
 	write := func(ns []*Node) error {
-		d, err := BuildConfig(c.cfg, ns, users, def)
+		d, err := buildConfig(c.cfg, ns, users, def, exclusions, bindings)
 		if err != nil {
 			return err
 		}
@@ -327,6 +352,16 @@ func (c *Core) Apply(nodes []*Node, users []User, def string) (active []*Node, a
 
 	// does the change withdraw something? then old connections get only a short grace period
 	urgent := false
+	for mode, id := range manual {
+		if c.lastManual[mode] != id {
+			urgent = true
+		}
+	}
+	for _, n := range c.active {
+		if excludedIDs[n.ID] && !c.lastExcluded[n.ID] {
+			urgent = true
+		}
+	}
 	newUsers := userMap(users)
 	for name, uuid := range c.lastUsers {
 		if newUsers[name] != uuid {
@@ -339,7 +374,7 @@ func (c *Core) Apply(nodes []*Node, users []User, def string) (active []*Node, a
 	if cur, err := c.Selected(); err == nil && cur != "" {
 		still := false
 		for _, n := range active {
-			if n.Allowed(c.cfg) && n.Tag() == cur {
+			if n.balancerAllowed(c.cfg) && n.Tag() == cur {
 				still = true
 			}
 		}
@@ -360,6 +395,8 @@ func (c *Core) Apply(nodes []*Node, users []User, def string) (active []*Node, a
 		return c.active, false, fmt.Errorf("gateway: %w", err) // the old configuration keeps serving
 	}
 	c.commit(fp, active, users, st)
+	c.lastSelection = selection
+	c.lastExcluded, c.lastManual = excludedIDs, manual
 	c.lastReload = time.Now()
 	c.bump()
 	log.Printf("core: new configuration is live (%d nodes, %d users, urgent=%v)", len(active), len(users), urgent)
@@ -397,7 +434,7 @@ func (c *Core) commit(fp string, active []*Node, users []User, st GWState) {
 	c.active = active
 	c.hadProxy = false
 	for _, n := range active {
-		if n.Allowed(c.cfg) {
+		if n.balancerAllowed(c.cfg) {
 			c.hadProxy = true
 			break
 		}
@@ -521,23 +558,27 @@ func (c *Core) CloseConnections() {
 
 // BuildConfig renders the sing-box config:
 //   - vless+reality inbound for users (one stable address for them),
-//   - selector "proxy" over all upstream nodes (the controller switches it),
+//   - a selector per mode over its eligible upstream nodes,
 //   - local socks inbound where every node has its own login; a route rule
 //     maps that login to the node, so the checker can send a real request
 //     through any specific node without running 100 processes.
 func BuildConfig(cfg *Config, nodes []*Node, users []User, def string) ([]byte, error) {
+	exclusions, bindings := cfg.outboundPolicy()
+	return buildConfig(cfg, nodes, users, def, exclusions, bindings)
+}
+
+func buildConfig(cfg *Config, nodes []*Node, users []User, def string, exclusions []string, bindings map[string]outboundBinding) ([]byte, error) {
 	var outbounds, probeRules, probeUsers []any
-	var tags []string // nodes allowed to carry user traffic (the selector)
 	for _, n := range nodes {
+		if n.exclusion(exclusions) != "" {
+			continue
+		}
 		o := make(map[string]any, len(n.Outbound)+1)
 		for k, v := range n.Outbound {
 			o[k] = v
 		}
 		o["tag"] = n.Tag()
 		outbounds = append(outbounds, o) // every node stays reachable for the checker
-		if n.Allowed(cfg) {
-			tags = append(tags, n.Tag())
-		}
 		probeRules = append(probeRules, map[string]any{"auth_user": []string{"probe-" + n.Tag()}, "outbound": n.Tag()})
 		probeUsers = append(probeUsers, map[string]any{"username": "probe-" + n.Tag(), "password": cfg.TestSecret})
 	}
@@ -547,7 +588,54 @@ func BuildConfig(cfg *Config, nodes []*Node, users []User, def string) ([]byte, 
 		extByID[e.ID] = e
 		outbounds = append(outbounds, e.Outbound)
 	}
-	hasProxy := len(tags) > 0
+	byChannel := map[string][]*Node{
+		chanAdmin: channelNodes(nodes, chanAdmin),
+		chanUsers: channelNodes(nodes, chanUsers),
+	}
+	selectors := make(map[string]bool, len(allModes))
+	mainDefault := def
+	for _, mode := range allModes {
+		b := bindings[mode]
+		var tags []string
+		var boundTag string
+		for _, n := range byChannel[modeChannel(mode)] {
+			if n.exclusion(exclusions) != "" || !n.Allowed(cfg) || (b.Policy == policyManual && n.ID != b.Node) {
+				continue
+			}
+			tags = append(tags, n.Tag())
+			if n.ID == b.Node {
+				boundTag = n.Tag()
+			}
+		}
+		if len(tags) == 0 {
+			continue
+		}
+		want := cfg.getModeDefault(mode)
+		if mode == "" || want == "" {
+			want = mainDefault
+		}
+		// A pin can be on its automatic fallback already. Keep that selection on
+		// reload and let the checker restore the pin once it is healthy again.
+		if boundTag != "" && (want == "" || b.Policy == policyManual) {
+			want = boundTag
+		}
+		d := tags[0]
+		for _, tag := range tags {
+			if tag == mainDefault {
+				d = tag
+			}
+			if tag == want {
+				d = tag
+				break
+			}
+		}
+		if mode == "" && b.Policy != policyManual {
+			mainDefault = d
+		}
+		selectors[mode] = true
+		outbounds = append(outbounds, map[string]any{"type": "selector", "tag": modeTag(mode), "outbounds": tags, "default": d})
+	}
+	hasProxy := selectors[""]
 	defaultAction := cfg.getDefaultAction()
 	userRules, err := CompileRules(cfg.getRules(), hasProxy)
 	if err != nil {
@@ -584,21 +672,37 @@ func BuildConfig(cfg *Config, nodes []*Node, users []User, def string) ([]byte, 
 		}
 	}
 	// the extra balancer modes get their own copy of the rules (first match wins, so they go before the common ones)
-	if anyBalancerUser(users) && hasProxy {
+	if anyBalancerUser(users) {
 		for _, m := range balModes {
 			mu := modeUsers(users, m)
 			if len(mu) == 0 {
 				continue
 			}
-			mr, err := compileRules(cfg.getRules(), hasProxy, modeTag(m), mu)
+			if !selectors[m] && !hasProxy && bindings[m].Policy != policyManual {
+				continue // the common rules already reject proxy traffic
+			}
+			mr, err := compileRules(cfg.getRules(), selectors[m], modeTag(m), mu)
 			if err != nil {
 				return nil, err
 			}
 			rules = append(rules, mr...)
+			if !selectors[m] {
+				rules = append(rules, map[string]any{"inbound": []string{"vless-in"}, "auth_user": mu, "action": "reject"})
+			}
 		}
 	}
 	rules = append(rules, userRules...)
 	final := "direct" // only reachable by inbounds we do not create; user traffic never ends here
+	if defaultAction != "block" {
+		if hasProxy {
+			final = "proxy"
+		}
+		for _, m := range balModes {
+			if mu := modeUsers(users, m); selectors[m] && len(mu) > 0 {
+				rules = append(rules, map[string]any{"inbound": []string{"vless-in"}, "auth_user": mu, "outbound": modeTag(m)})
+			}
+		}
+	}
 	if !hasProxy || defaultAction == "block" {
 		// No node may carry user traffic (none yet, all dead, or all exit in censored
 		// countries) or the operator asked for a whitelist: reject everything that no
@@ -609,36 +713,6 @@ func BuildConfig(cfg *Config, nodes []*Node, users []User, def string) ([]byte, 
 			rejectIn = append(rejectIn, "wg-in")
 		}
 		rules = append(rules, map[string]any{"inbound": rejectIn, "action": "reject"})
-	}
-	if hasProxy {
-		d := tags[0]
-		for _, t := range tags {
-			if t == def {
-				d = def
-			}
-		}
-		outbounds = append(outbounds, map[string]any{"type": "selector", "tag": "proxy", "outbounds": tags, "default": d})
-		for _, m := range balModes {
-			dm := d
-			if want := cfg.getModeDefault(m); want != "" {
-				for _, t := range tags {
-					if t == want {
-						dm = want
-					}
-				}
-			}
-			outbounds = append(outbounds, map[string]any{"type": "selector", "tag": modeTag(m), "outbounds": tags, "default": dm})
-		}
-		if defaultAction != "block" {
-			final = "proxy"
-			if anyBalancerUser(users) {
-				for _, m := range balModes {
-					if mu := modeUsers(users, m); len(mu) > 0 {
-						rules = append(rules, map[string]any{"inbound": []string{"vless-in"}, "auth_user": mu, "outbound": modeTag(m)})
-					}
-				}
-			}
-		}
 	}
 	outbounds = append(outbounds, map[string]any{"type": "direct", "tag": "direct"})
 

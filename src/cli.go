@@ -38,6 +38,7 @@ WireGuard (роутер MikroTik и другие устройства подкл
 Управление
   switch ИМЯ                  закрепить узел вручную (пока он жив и допущен)
   unpin                       снять закрепление, вернуть автоматический выбор
+  switch-mode РЕЖИМ ПОЛИТИКА [УЗЕЛ]  main, speed, ping, spread, stable, u, u-speed, u-ping; политика auto, pin или manual
   refresh                     скачать подписки сейчас
   recheck                     заново измерить страну выхода всех узлов
 
@@ -413,6 +414,24 @@ func runCLI(ctx context.Context, cfg *Config, st *Store, cmd string, args []stri
 			return true, err
 		}
 		fmt.Println("закрепление снято, выбор автоматический")
+	case "switch-mode":
+		if len(args) < 2 || (args[1] == "auto" && len(args) != 2) ||
+			(args[1] != "auto" && len(args) < 3) {
+			return true, fmt.Errorf("usage: switch-mode РЕЖИМ auto | switch-mode РЕЖИМ pin|manual УЗЕЛ")
+		}
+		mode := args[0]
+		if mode == "main" {
+			mode = ""
+		}
+		r, err := cliCall(ctx, cfg, st, "POST", "/api/pin", map[string]string{
+			"mode": mode, "policy": args[1], "node": strings.Join(args[2:], " "),
+		})
+		if err != nil {
+			return true, err
+		}
+		var msg string
+		_ = json.Unmarshal(r["ok"], &msg)
+		fmt.Println(msg)
 	case "refresh", "recheck":
 		r, err := cliCall(ctx, cfg, st, "POST", "/api/"+cmd, map[string]string{})
 		if err != nil {
