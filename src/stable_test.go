@@ -30,17 +30,17 @@ func TestStableModeNeverMovesWhileNodeWorks(t *testing.T) {
 	_ = a
 }
 
-func TestStableLinksHiddenUntilEnabled(t *testing.T) {
+func TestStableLinksAlwaysAvailable(t *testing.T) {
 	cfg := modesSubCfg()
 	u := User{Name: "alice", UUID: testUUID}
-	if got := len(modeLinks(cfg, u)); got != 3 {
-		t.Fatalf("by default 3 balancers, got %d", got)
+	if got := len(modeLinks(cfg, u)); got != 5 {
+		t.Fatalf("by default 5 balancers, got %d", got)
 	}
 	on := true
 	cfg.StableMode = &on
 	links := modeLinks(cfg, u)
-	if len(links) != 4 || !strings.Contains(modeLinkName(cfg, modeStable), "стабильный IP") {
-		t.Fatalf("with stable_mode 4 balancers: %v", links)
+	if len(links) != 5 || !strings.Contains(modeLinkName(cfg, modeStable), "стабильный IP") {
+		t.Fatalf("expected five balancers: %v", links)
 	}
 	if modeUUID(u.UUID, modeStable) == modeUUID(u.UUID, modeSpread) {
 		t.Fatal("the key of every mode is its own")

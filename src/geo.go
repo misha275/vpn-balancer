@@ -107,7 +107,7 @@ func (c *Checker) geoCheck(ctx context.Context, n *Node) (ip, cc string, err err
 		}
 		req.Header.Set("User-Agent", "curl/8.5.0") // some services serve JSON only to curl
 		req.Header.Set("Accept", "application/json")
-		resp, e := cl.Do(req)
+		resp, e := sendHTTP(cl, req)
 		if e != nil {
 			errs = append(errs, scrubErr(e).Error())
 			continue

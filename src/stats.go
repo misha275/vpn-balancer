@@ -16,8 +16,9 @@ type Collector struct {
 	core *Core
 	logs *LogRing // console of the controller
 
-	interval time.Duration
-	onSpread func(int64) // traffic of the "by traffic" mode since the previous report (set by main)
+	interval     time.Duration
+	onSpread     func(int64) // traffic of the "by traffic" mode since the previous report (set by main)
+	onUserSpread func(int64)
 
 	mu      sync.RWMutex
 	hist    []SysSample
@@ -31,9 +32,10 @@ type Collector struct {
 	pending map[string]UserDelta
 	seen    map[string]SeenInfo
 
-	prevCPU cpuTimes
-	prevOK  bool
-	prevTot struct {
+	prevCPU      cpuTimes
+	prevOverview overviewCounters
+	prevOK       bool
+	prevTot      struct {
 		epoch    int64
 		up, down int64
 		at       time.Time
@@ -105,6 +107,7 @@ func (c *Collector) Sample(ctx context.Context, keep bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.static = readSysStatic()
+	c.sampleOverview(&s, now)
 	if err != nil {
 		c.gwErr = err.Error()
 		c.prevTot.ok = false
@@ -113,6 +116,9 @@ func (c *Collector) Sample(ctx context.Context, keep bool) {
 		c.gwErr = ""
 		if c.onSpread != nil && gs.ModeBytes[modeSpread] > 0 {
 			c.onSpread(gs.ModeBytes[modeSpread])
+		}
+		if c.onUserSpread != nil && gs.ModeBytes[modeUserSpread] > 0 {
+			c.onUserSpread(gs.ModeBytes[modeUserSpread])
 		}
 		foldGW(&gs) // a gateway older than the controller reports "alice~speed" as a separate user
 		dt := now.Sub(c.prevTot.at).Seconds()
@@ -265,8 +271,28 @@ func downsample(src []SysSample, max int) []SysSample {
 			m.Down += p.Down
 			m.Conns += p.Conns
 			m.Users += p.Users
+			m.ProcessCPU += p.ProcessCPU
+			m.ProcessMemory += p.ProcessMemory
+			m.ProcessRead += p.ProcessRead
+			m.ProcessWrite += p.ProcessWrite
+			m.HostRead += p.HostRead
+			m.HostWrite += p.HostWrite
+			m.NetRX += p.NetRX
+			m.NetTX += p.NetTX
+			m.HTTPReceived += p.HTTPReceived
+			m.HTTPSent += p.HTTPSent
 		}
 		n := float64(b - a)
+		m.ProcessCPU /= n
+		m.ProcessMemory /= n
+		m.ProcessRead /= n
+		m.ProcessWrite /= n
+		m.HostRead /= n
+		m.HostWrite /= n
+		m.NetRX /= n
+		m.NetTX /= n
+		m.HTTPReceived /= n
+		m.HTTPSent /= n
 		m.CPU, m.Mem, m.Disk, m.Load1, m.Up, m.Down = m.CPU/n, m.Mem/n, m.Disk/n, m.Load1/n, m.Up/n, m.Down/n
 		m.Conns, m.Users = m.Conns/(b-a), m.Users/(b-a)
 		m.T = src[b-1].T

@@ -157,11 +157,11 @@ func (t *tracker) account(s *session, final bool) {
 		return // wait for the user line
 	}
 	up, down := s.up.Load(), s.down.Load()
-	if n := (up - s.repUp) + (down - s.repDown); s.mode == modeSpread && !s.invalid && n > 0 {
+	if n := (up - s.repUp) + (down - s.repDown); modeBase(s.mode) == modeSpread && !s.invalid && n > 0 {
 		if t.modeB == nil {
 			t.modeB = map[string]int64{}
 		}
-		t.modeB[modeSpread] += n
+		t.modeB[s.mode] += n
 	}
 	d := t.deltas[name]
 	d.Up += up - s.repUp

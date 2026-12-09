@@ -213,7 +213,7 @@ func (e *Engine) clashReq(s *engSlot, method, path string) (*http.Response, erro
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+e.secret)
-	return e.http.Do(req)
+	return sendHTTP(e.http, req)
 }
 
 // startSlot starts sing-box with an already patched config and waits until it serves.
@@ -755,7 +755,7 @@ func (g *remoteGateway) do(ctx context.Context, method, path string, body any, t
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+g.secret)
-	resp, err := g.http.Do(req)
+	resp, err := sendHTTP(g.http, req)
 	if err != nil {
 		return nil, err
 	}

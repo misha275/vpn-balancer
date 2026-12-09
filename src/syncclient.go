@@ -32,7 +32,7 @@ func PanelSync(ctx context.Context, cl *http.Client, panelURL, token string, rep
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := cl.Do(req)
+	resp, err := sendHTTP(cl, req)
 	if err != nil {
 		return nil, scrubErr(err)
 	}

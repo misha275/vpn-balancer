@@ -41,12 +41,16 @@ func (c *Checker) decaySpreadLocked(now time.Time) {
 
 // AddSpreadBytes is called with the traffic of the mode that the gateway reported (since its previous report).
 func (c *Checker) AddSpreadBytes(n int64) {
+	c.addModeSpreadBytes(modeSpread, n)
+}
+
+func (c *Checker) addModeSpreadBytes(mode string, n int64) {
 	if n <= 0 {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	id := c.modeCur[modeSpread]
+	id := c.modeCur[mode]
 	if id == "" {
 		return
 	}
@@ -67,9 +71,13 @@ func (c *Checker) SpreadLoad() map[string]int64 {
 	return out
 }
 
-func (c *Checker) decideSpreadLocked(best, cur *NodeState, now time.Time) (*Node, string) {
-	c.modeCand[modeSpread], c.modeCnt[modeSpread] = "", 0
-	if best.Node.ID == cur.Node.ID || now.Sub(c.spreadRot) < c.cfg.getSpreadInterval() {
+func (c *Checker) decideSpreadLocked(mode string, best, cur *NodeState, now time.Time) (*Node, string) {
+	c.modeCand[mode], c.modeCnt[mode] = "", 0
+	last := c.spreadRot
+	if mode == modeUserSpread {
+		last = c.userSpreadRot
+	}
+	if best.Node.ID == cur.Node.ID || now.Sub(last) < c.cfg.getSpreadInterval() {
 		return nil, ""
 	}
 	cl, bl := c.spreadLoad[cur.Node.ID], c.spreadLoad[best.Node.ID]

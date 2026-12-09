@@ -609,6 +609,7 @@ func run(ctx context.Context, cfg *Config, st *Store) {
 		}
 	}
 	col.SetOnSpread(chk.AddSpreadBytes)
+	col.onUserSpread = func(n int64) { chk.addModeSpreadBytes(modeUserSpread, n) }
 	subs := &Subs{cfg: cfg, store: st, notify: notify, fails: map[string]int{}}
 	refreshCh := make(chan struct{}, 1)
 	// settings saved in the database (web panel / command line) override config.yaml and apply live
@@ -795,7 +796,7 @@ func serveControl(ctx context.Context, cfg *Config, st *Store, core *Core, chk *
 	api.stats, api.logs, api.site = col, ctrlLogs, siteSrv
 	api.Register(mux)
 	log.Printf("panel: http://%s/ (token: `balancer token`)", cfg.HTTPListen)
-	srv := &http.Server{Addr: cfg.HTTPListen, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: cfg.HTTPListen, Handler: countHTTP(mux), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Printf("http: %v", err)

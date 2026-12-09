@@ -78,6 +78,8 @@ CREATE TABLE IF NOT EXISTS metrics (
     users INT NOT NULL DEFAULT 0
 );
 
+ALTER TABLE metrics ADD COLUMN IF NOT EXISTS overview JSONB;
+
 -- quality data kept with the node: last speed measurements (with dates), last check, results per service
 ALTER TABLE nodes ADD COLUMN IF NOT EXISTS speed_hist JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE nodes ADD COLUMN IF NOT EXISTS speed_try_at TIMESTAMPTZ NOT NULL DEFAULT 'epoch';

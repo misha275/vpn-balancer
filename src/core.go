@@ -498,7 +498,7 @@ func (c *Core) api(method, path string, body any) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.cfg.gatewaySecret())
-	resp, err := c.http.Do(req)
+	resp, err := sendHTTP(c.http, req)
 	if err != nil {
 		return nil, err
 	}

@@ -103,7 +103,7 @@ func (m *Meter) poll(port int, secret string) error {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+secret)
-	resp, err := m.client.Do(req)
+	resp, err := sendHTTP(m.client, req)
 	if err != nil {
 		return err
 	}

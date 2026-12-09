@@ -139,9 +139,10 @@ type Checker struct {
 	modeCnt  map[string]int
 
 	// mode "by traffic" (checker_spread.go)
-	spreadLoad map[string]float64 // node id -> traffic carried lately (decays with time)
-	spreadAt   time.Time          // when spreadLoad was decayed last
-	spreadRot  time.Time          // when the node of the mode was changed last
+	spreadLoad    map[string]float64 // node id -> traffic carried lately (decays with time)
+	spreadAt      time.Time          // when spreadLoad was decayed last
+	spreadRot     time.Time          // when the node of the mode was changed last
+	userSpreadRot time.Time
 }
 
 func NewChecker(cfg *Config, st *Store, core *Core, n *Notifier) *Checker {
@@ -283,7 +284,7 @@ func (c *Checker) probe(ctx context.Context, tag, target string, timeout time.Du
 		return 0, err
 	}
 	start := time.Now()
-	resp, err := cl.Do(req)
+	resp, err := sendHTTP(cl, req)
 	if err != nil {
 		return 0, err
 	}
@@ -303,7 +304,7 @@ func (c *Checker) speed(ctx context.Context, tag string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	resp, err := cl.Do(req)
+	resp, err := sendHTTP(cl, req)
 	if err != nil {
 		return 0, err
 	}

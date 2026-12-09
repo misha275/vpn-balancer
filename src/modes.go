@@ -31,19 +31,21 @@ const (
 	chanAdmin = "admin"
 	chanUsers = "users"
 
-	modeUser0    = "u" // the main balancer of the users' channel
-	modeUserSpd  = "u-speed"
-	modeUserPing = "u-ping"
+	modeUser0      = "u" // the main balancer of the users' channel
+	modeUserSpd    = "u-speed"
+	modeUserPing   = "u-ping"
+	modeUserSpread = "u-spread"
+	modeUserStable = "u-stable"
 )
 
 // balModes are the extra modes (the main one of the admin channel is the empty string).
-var balModes = []string{modeSpeed, modePing, modeSpread, modeStable, modeUser0, modeUserSpd, modeUserPing}
+var balModes = []string{modeSpeed, modePing, modeSpread, modeStable, modeUser0, modeUserSpd, modeUserPing, modeUserSpread, modeUserStable}
 
 // allModes lists every mode: first the admin channel, then the users' channel.
-var allModes = []string{"", modeSpeed, modePing, modeSpread, modeStable, modeUser0, modeUserSpd, modeUserPing}
+var allModes = append([]string{""}, balModes...)
 
 // userChanModes are the modes of the users' channel.
-var userChanModes = []string{modeUser0, modeUserSpd, modeUserPing}
+var userChanModes = []string{modeUser0, modeUserSpd, modeUserPing, modeUserSpread, modeUserStable}
 
 // modeChannel is the channel a mode belongs to.
 func modeChannel(mode string) string {
@@ -62,6 +64,10 @@ func modeBase(mode string) string {
 		return modeSpeed
 	case modeUserPing:
 		return modePing
+	case modeUserSpread:
+		return modeSpread
+	case modeUserStable:
+		return modeStable
 	}
 	return mode
 }
@@ -79,14 +85,7 @@ func chanModes(cfg *Config, ch string) []string {
 	if ch == chanUsers {
 		return userChanModes
 	}
-	m := []string{"", modeSpeed, modePing}
-	if cfg.spreadOn() {
-		m = append(m, modeSpread)
-	}
-	if cfg.stableOn() {
-		m = append(m, modeStable)
-	}
-	return m
+	return []string{"", modeSpeed, modePing, modeSpread, modeStable}
 }
 
 // linkModes are the modes of the admin channel (what the operator sees).

@@ -24,11 +24,11 @@ func TestChannelModeNames(t *testing.T) {
 	}
 	cfg := policyCfg()
 	adm, usr := User{Name: "a", UUID: testUUID}, User{Name: "b", UUID: testUUID, Channel: chanUsers}
-	if n := len(modeLinks(cfg, adm)); n != 3 {
+	if n := len(modeLinks(cfg, adm)); n != 5 {
 		t.Errorf("admin links: %d", n)
 	}
 	ul := modeLinks(cfg, usr)
-	if len(ul) != 3 || strings.Contains(ul[0], testUUID) || !strings.Contains(ul[0], modeUUID(testUUID, "u")) {
+	if len(ul) != 5 || strings.Contains(ul[0], testUUID) || !strings.Contains(ul[0], modeUUID(testUUID, "u")) {
 		t.Errorf("users' links carry the keys of their own modes: %v", ul)
 	}
 	if modeTitle("u-speed") == modeTitle(modeSpeed) || modeLinkName(cfg, "u") != cfg.getGatewayName() {
@@ -52,7 +52,7 @@ func TestBuildConfigHasBothChannels(t *testing.T) {
 			}
 		}
 	}
-	if got := strings.Join(names, ","); got != "alice,alice~speed,alice~ping,alice~spread,alice~stable,bob~u,bob~u-speed,bob~u-ping" {
+	if got := strings.Join(names, ","); got != "alice,alice~speed,alice~ping,alice~spread,alice~stable,bob~u,bob~u-speed,bob~u-ping,bob~u-spread,bob~u-stable" {
 		t.Fatalf("keys per channel: %s", got)
 	}
 	sel := map[string]bool{}
@@ -61,7 +61,7 @@ func TestBuildConfigHasBothChannels(t *testing.T) {
 			sel[ob["tag"].(string)] = true
 		}
 	}
-	for _, tag := range []string{"proxy", "proxy-speed", "proxy-ping", "proxy-spread", "proxy-stable", "proxy-u", "proxy-u-speed", "proxy-u-ping"} {
+	for _, tag := range []string{"proxy", "proxy-speed", "proxy-ping", "proxy-spread", "proxy-stable", "proxy-u", "proxy-u-speed", "proxy-u-ping", "proxy-u-spread", "proxy-u-stable"} {
 		if !sel[tag] {
 			t.Errorf("selector %s is missing: %v", tag, sel)
 		}

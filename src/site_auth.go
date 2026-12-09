@@ -258,7 +258,7 @@ func (s *Site) googleFetch(ctx context.Context, code string) (*googleUser, error
 	form := url.Values{"code": {code}, "client_id": {id}, "client_secret": {sec}, "redirect_uri": {s.googleRedirectURI()}, "grant_type": {"authorization_code"}}
 	req, _ := http.NewRequestWithContext(ctx, "POST", googleTokenURL, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := googleHTTP.Do(req)
+	resp, err := sendHTTP(googleHTTP, req)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +271,7 @@ func (s *Site) googleFetch(ctx context.Context, code string) (*googleUser, error
 	}
 	req, _ = http.NewRequestWithContext(ctx, "GET", googleInfoURL, nil)
 	req.Header.Set("Authorization", "Bearer "+tok.Access)
-	resp2, err := googleHTTP.Do(req)
+	resp2, err := sendHTTP(googleHTTP, req)
 	if err != nil {
 		return nil, err
 	}

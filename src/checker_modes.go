@@ -117,7 +117,7 @@ func (c *Checker) decideModeLocked(mode string, cycle bool) (target *Node, reaso
 		return nil, ""
 	}
 	base := modeBase(mode)
-	if mode == modeSpread {
+	if base == modeSpread {
 		c.decaySpreadLocked(now)
 	}
 	best := c.modeBest(mode, pool, now)
@@ -126,7 +126,7 @@ func (c *Checker) decideModeLocked(mode string, cycle bool) (target *Node, reaso
 		c.modeCand[mode], c.modeCnt[mode] = "", 0
 		return best.Node, "failover"
 	}
-	if mode == modeStable { // only a dead or forbidden node is left: every other move would change the address
+	if base == modeStable { // only a dead or forbidden node is left: every other move would change the address
 		c.modeCand[mode], c.modeCnt[mode] = "", 0
 		return nil, ""
 	}
@@ -135,8 +135,8 @@ func (c *Checker) decideModeLocked(mode string, cycle bool) (target *Node, reaso
 		c.modeCand[mode], c.modeCnt[mode] = "", 0
 		return best.Node, "quality"
 	}
-	if mode == modeSpread {
-		return c.decideSpreadLocked(best, cur, now)
+	if base == modeSpread {
+		return c.decideSpreadLocked(mode, best, cur, now)
 	}
 	if best.Node.ID == cur.Node.ID {
 		c.modeCand[mode], c.modeCnt[mode] = "", 0
@@ -228,6 +228,8 @@ func (c *Checker) switchMode(mode string, n *Node, reason string) {
 	c.modeCur[mode] = n.ID
 	if mode == modeSpread {
 		c.spreadRot = time.Now()
+	} else if mode == modeUserSpread {
+		c.userSpreadRot = time.Now()
 	}
 	c.mu.Unlock()
 	c.cfg.setModeDefault(mode, n.Tag())

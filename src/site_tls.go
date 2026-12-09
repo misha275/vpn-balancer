@@ -227,7 +227,7 @@ func (quietLog) Write(p []byte) (int, error) {
 }
 
 func newSrv(addr string, h http.Handler) *http.Server {
-	return &http.Server{Addr: addr, Handler: h, ErrorLog: log.New(quietLog{}, "http: ", 0), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
+	return &http.Server{Addr: addr, Handler: countHTTP(h), ErrorLog: log.New(quietLog{}, "http: ", 0), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
 }
 
 func serve(srv *http.Server, ln net.Listener, what string) {

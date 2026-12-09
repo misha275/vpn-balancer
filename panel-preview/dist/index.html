@@ -1,0 +1,1868 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Панель VPN · пример меню</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+:root{color-scheme:dark;--bg:#000;--side:#060607;--card:#0c0c0e;--card2:#131316;--text:#e9e9ec;--muted:#8c8c95;--line:#242429;--line2:#34343b;
+--accent:#7aa7ff;--accent2:#1c3470;--adm:#e8a3a3;--admbg:rgba(232,163,163,.07);--admln:rgba(232,163,163,.4);
+--ok:#5fd38a;--warn:#e6b94d;--bad:#ff6b6b;--chip:#17171b;--c1:#7aa7ff;--c2:#e6b94d;--c3:#5fd38a}
+*{box-sizing:border-box;border-radius:0!important}
+.dotc{border-radius:50%!important}
+html,body{background:#000}
+body{margin:0;color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+#app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+#side{background:var(--side);border-right:1px solid var(--line);position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column}
+#side .brand{padding:16px 16px 12px;font-weight:700;letter-spacing:.04em;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+#side .brand small{color:var(--muted);font-weight:400;letter-spacing:0}
+#burger{display:none}
+#nav{padding:8px 0;flex:1}
+.ng{margin-bottom:10px}
+.ng .lbl{padding:8px 16px 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ng.adm .lbl{color:var(--adm)}
+#nav button{display:block;width:100%;text-align:left;background:none;border:0;border-left:2px solid transparent;color:#b9b9c1;padding:8px 16px;font:inherit;cursor:pointer}
+#nav button:hover{background:var(--card2);color:var(--text)}
+#nav button.on{background:var(--card2);border-left-color:var(--accent);color:#fff;font-weight:600}
+#nav .ng.adm button{color:#c9a3a3}
+.ng.adm button:hover{color:var(--adm)}
+.ng.adm button.on,#nav .ng.adm button.on{border-left-color:var(--adm);color:var(--adm);background:var(--admbg)}
+#side .foot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+main{padding:18px 24px 60px;min-width:0}
+.pagehead{display:flex;align-items:baseline;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+.pagehead h1{font-size:19px;margin:0;font-weight:650}
+.pagehead .sub1{color:var(--muted);font-size:13px}
+.admzone .pagehead h1{color:var(--adm)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);padding:14px 16px;margin-bottom:14px}
+.grid .card{margin:0}
+.admzone .card,.card.adm{border-left:2px solid var(--admln)}
+.admzone h2,.card.adm h2{color:var(--adm)}
+.k{color:var(--muted);font-size:12px}.v{font-size:20px;font-weight:650;margin-top:2px;word-break:break-word}
+h2{font-size:14px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.06em;font-weight:650}
+h3{font-size:13px;margin:14px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em;cursor:pointer;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td,table tr:hover td{background:rgba(255,255,255,.015)}
+.tw{overflow-x:auto}
+button.b,input,select,textarea{font:inherit;color:var(--text)}
+button.b{background:var(--accent);color:#000;border:1px solid var(--accent);padding:6px 12px;cursor:pointer;font-weight:600}
+button.b:hover{filter:brightness(1.1)}
+button.b.s{background:transparent;color:var(--text);border:1px solid var(--line2);font-weight:500}
+button.b.s:hover{border-color:var(--accent);color:#fff}
+button.b.d{background:transparent;color:var(--bad);border:1px solid #4a2326;font-weight:500}
+button.b.d:hover{background:#2a1214}
+button.b:disabled{opacity:.4;cursor:default}
+.admzone button.b:not(.s):not(.d){background:var(--adm);border-color:var(--adm)}
+.admzone button.b.s:hover{border-color:var(--adm)}
+input,select,textarea{background:#050506;border:1px solid var(--line2);padding:7px 9px;width:100%}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent)}
+.admzone input:focus,.admzone select:focus,.admzone textarea:focus{border-color:var(--adm)}
+input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--accent)}
+select{padding-right:6px}
+textarea{min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}
+.row .grow{flex:1 1 220px}
+.pill{display:inline-block;padding:1px 8px;font-size:12px;background:var(--chip);border:1px solid var(--line)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.muted{color:var(--muted)}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--chip);border:1px solid var(--line2);padding:2px 4px 2px 10px;margin:0 6px 6px 0}
+.chip.bad{color:var(--bad)}
+.chip.add{border-style:dashed;cursor:pointer;color:var(--muted);padding-right:10px}.chip.add:hover{color:var(--text);border-color:var(--accent)}
+.chip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:15px;line-height:1}
+.chip button:hover{color:var(--bad)}
+.rule{border:1px solid var(--line);padding:10px;margin-bottom:10px}
+.hint{color:var(--muted);font-size:12.5px;margin:4px 0 10px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+#toast{position:fixed;right:16px;bottom:16px;max-width:420px;background:#fff;color:#000;padding:10px 14px;display:none;z-index:99;border-left:4px solid var(--accent)}
+#login{max-width:420px;margin:12vh auto}
+.hidden{display:none!important}
+.qrov{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.qrbox{background:var(--card);border:1px solid var(--line2);padding:18px;max-width:380px;width:100%;text-align:center}
+.qrbox img{width:260px;height:260px;image-rendering:pixelated;background:#fff;padding:8px}
+.qrbox .mono{max-height:84px;overflow:auto;text-align:left;margin:10px 0;color:var(--muted)}
+.mchip{display:inline-block;background:var(--chip);border:1px solid var(--line2);padding:0 6px;margin-left:6px;font-size:11px;color:var(--accent)}
+.tag{display:inline-block;padding:0 6px;margin-left:6px;font-size:11px;border:1px solid var(--line2);color:var(--muted);vertical-align:1px}
+.tag.adm{color:var(--adm);border-color:var(--admln);background:var(--admbg)}
+.tag.usr{color:var(--accent);border-color:var(--accent2)}
+.lnk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:3px 0}.lnk .t{min-width:230px}
+.chartw{position:relative}
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg.chart text{fill:var(--muted);font-size:10px}
+svg.chart .gl{stroke:var(--line);stroke-width:1}
+.tip{position:absolute;top:0;pointer-events:none;background:#fff;color:#000;padding:5px 8px;font-size:12px;white-space:nowrap;display:none;z-index:3}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:4px}
+.checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0}.checks label{display:flex;gap:6px;align-items:center;font-size:13px}.bars{width:100%;height:auto;display:block}.bars text{fill:var(--muted);font-size:9px}.bars .gl{stroke:var(--line);stroke-width:1}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+@media (max-width:480px){.cgrid{grid-template-columns:1fr}}
+.dotc{display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--muted)}
+.dotc.on{background:var(--ok)}.dotc.act{background:var(--accent);box-shadow:0 0 0 3px rgba(122,167,255,.3)}
+#con{background:#000;border:1px solid var(--line);color:#d6dbe1;padding:10px;height:62vh;overflow:auto;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+#con div.e{color:#ff8b8b}#con div.w{color:#f3c969}#con div.d{color:#8b95a1}
+/* subnavigation of a tab */
+.sub{display:flex;gap:0;border-bottom:1px solid var(--line);margin:0 0 14px;flex-wrap:wrap}
+.sub button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:8px 14px;font:inherit;cursor:pointer;margin-bottom:-1px}
+.sub button:hover{color:var(--text)}
+.sub button.on{color:#fff;border-bottom-color:var(--accent);font-weight:600}
+.admzone .sub button.on{border-bottom-color:var(--adm);color:var(--adm)}
+/* list and a card of one item side by side */
+.split{display:grid;grid-template-columns:minmax(340px,480px) minmax(0,1fr);gap:14px;align-items:start}
+.split .list{border:1px solid var(--line);background:var(--card)}
+.split .list .tools{padding:10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px;position:sticky;top:0;background:var(--card);z-index:2}
+.listbody{max-height:calc(100vh - 230px);overflow:auto}
+.urow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 12px 9px 10px;border-bottom:1px solid var(--line);border-left:3px solid transparent;cursor:pointer}
+.urow:hover{background:var(--card2)}
+.urow.ch-admin{border-left-color:var(--admln)}
+.urow.ch-users{border-left-color:var(--accent2)}
+.urow.sel{background:#16161a;box-shadow:inset 0 0 0 1px var(--line2)}
+.urow .l2{grid-column:1/-1;display:flex;gap:10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.detail{border:1px solid var(--line);background:var(--card);position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.detail .dh{padding:14px 16px 0;position:sticky;top:0;background:var(--card);z-index:2;border-bottom:1px solid var(--line)}
+.detail .dh h2{font-size:17px;text-transform:none;letter-spacing:0;margin:0;color:var(--text)}
+.detail .db{padding:14px 16px}
+.detail .sub{margin:10px -16px 0;padding:0 16px;border-bottom:0}
+.empty{padding:40px 20px;text-align:center;color:var(--muted);border:1px dashed var(--line2)}
+.back{display:none}
+.fld{margin:8px 0}.fld>.k{margin-bottom:3px}
+.act{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.box{border:1px solid var(--line);padding:10px 12px;margin:10px 0;background:#08080a}
+.box.adm{border-color:var(--admln);background:var(--admbg)}
+.mem{display:flex;flex-wrap:wrap;gap:0;margin:6px 0}
+.sec{display:flex;align-items:baseline;gap:10px;margin:18px 0 6px}
+.sec h3{margin:0}
+details>summary{cursor:pointer;color:var(--muted)}
+details[open]>summary{color:var(--text);margin-bottom:6px}
+/* terminal */
+.termwrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+#term{background:#000;border:1px solid var(--line2);height:58vh;overflow:auto;padding:10px 12px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+#term .cmd{color:var(--adm)}#term .err{color:var(--bad)}#term .info{color:var(--muted)}
+.termin{display:flex;border:1px solid var(--line2);border-top:0;background:#000}
+.termin span{padding:8px 0 8px 12px;color:var(--adm);font:13px ui-monospace,Menlo,Consolas,monospace}
+.termin input{border:0;background:#000;font:13px ui-monospace,Menlo,Consolas,monospace}
+.ref{max-height:calc(100vh - 150px);overflow:auto}
+.ref .c{padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ref .c:hover{background:var(--card2)}
+.ref .c code{color:var(--adm);font-size:12.5px;word-break:break-word}
+.ref .c div{color:var(--muted);font-size:12px}
+.sgroup{margin:0 0 14px}
+.srow{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr) auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:start}
+.srow .kn{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all}
+.srow.ov .kn::after{content:" · изменено";color:var(--warn);font-family:system-ui;font-size:11px}
+:root{--c1:#7aa7ff;--c2:#e6b94d;--c3:#5fd38a}
+@media (max-width:1180px){
+  .split{display:block}
+  .split.hasdet .list{display:none}
+  .split:not(.hasdet) .detail{display:none}
+  .detail{position:static;max-height:none}
+  .back{display:inline-block}
+  .listbody{max-height:none}
+  .termwrap{grid-template-columns:1fr}
+}
+@media (max-width:900px){
+  #app{display:block}
+  #side{position:sticky;top:0;height:auto;z-index:30;flex-direction:row;flex-wrap:wrap;align-items:center;overflow:visible}
+  #side .brand{border:0;flex:1}
+  #burger{display:inline-block;margin:8px 12px}
+  #nav{display:none;flex-basis:100%;max-height:70vh;overflow:auto;border-top:1px solid var(--line)}
+  #side.open #nav{display:block}
+  #side .foot{display:none}
+  #side.open .foot{display:flex;flex-basis:100%}
+  main{padding:14px 12px 50px}
+  .srow{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="login" class="card hidden">
+  <h2>Вход в панель</h2>
+  <p class="hint">Токен показывает команда <span class="mono">balancer token</span> (внутри контейнера: <span class="mono">docker compose exec balancer balancer -c /etc/balancer/config.yaml token</span>).</p>
+  <div class="row"><input id="tok" type="password" class="grow" placeholder="токен" autocomplete="off"><button class="b" id="tokgo">Войти</button></div>
+  <p id="tokerr" class="bad"></p>
+</div>
+
+<div id="app" class="hidden">
+<aside id="side">
+  <div class="brand"><span>▌VPN</span><small>пример меню</small></div>
+  <button class="b s" id="burger">☰ Меню</button>
+  <nav id="nav"></nav>
+  <div class="foot"><small class="muted" style="flex-basis:100%">Локально · тестовые данные</small><span id="state" class="pill">…</span><span style="flex:1"></span><button class="b s" id="logout">Выйти</button></div>
+</aside>
+<main id="main"></main>
+</div>
+<div id="toast"></div>
+
+<script src="/app.js"></script>
+<script>
+"use strict";
+const $ = (s, r=document) => r.querySelector(s);
+function h(tag, attrs, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs||{})){
+    if (k==="class") e.className=v; else if (k==="onclick") e.onclick=v; else if (k==="onchange") e.onchange=v; else if (k==="oninput") e.oninput=v; else if (k==="onkeydown") e.onkeydown=v;
+    else if (v===true) e.setAttribute(k,""); else if (v!==false && v!=null) e.setAttribute(k,v);
+  }
+  for (const c of kids.flat()){ if (c==null||c===false) continue; e.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return e;
+}
+let TOKEN = sessionStorage.getItem("tok")||"";
+let TAB = "overview", SUB = {}, DATA = null, SET = null, STAT = null, HIST = null, RANGE = "1h";
+let USERS = [], ACCS = [], PAYS = [], PLANS = [], PROMOS = [], CAT = null, NET = null, NETTR = null, USEL = null;
+const CON = {src:"controller", user:"", users:null, after:0, epoch:0, lines:[], filter:"", follow:true};
+let nodeFilter = "", nodeState = "all", nodePool = "all", sortKey = "score", sortDir = -1;
+
+function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.background=bad?"#ff6b6b":"#fff"; t.style.borderLeftColor=bad?"#7a0000":"var(--accent)"; t.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>t.style.display="none",4500); }
+async function api(method, path, body){
+  const r = await fetch(path,{method,headers:{"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
+  let j=null; try{ j=await r.json(); }catch(e){}
+  if (r.status===401){ logout(true); throw new Error("нужен токен"); }
+  if (!r.ok) throw new Error((j&&j.error)||("HTTP "+r.status));
+  return j;
+}
+function logout(showErr){ sessionStorage.removeItem("tok"); TOKEN=""; $("#app").classList.add("hidden"); $("#login").classList.remove("hidden"); $("#tokerr").textContent=showErr?"Токен не подошёл":""; }
+$("#logout").onclick=()=>logout(false);
+$("#burger").onclick=()=>$("#side").classList.toggle("open");
+$("#tokgo").onclick=async()=>{ TOKEN=$("#tok").value.trim(); try{ await api("GET","/api/overview"); sessionStorage.setItem("tok",TOKEN); start(); }catch(e){ $("#tokerr").textContent=e.message; } };
+$("#tok").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#tokgo").click(); });
+
+// ---------------------------------------------------------------- navigation
+// "Сервис": everything about people, servers they use and the site. "Администратор" (pale red): the balancer of the admins and the machine.
+const menuPage=(tab,title,sub="")=>({tab,title,sub});
+const NAV=[
+  {g:"Сервис",items:[menuPage("overview","Обзор"),menuPage("users","Пользователи","people")]},
+  {g:"Серверы",items:[menuPage("library","Все серверы","list"),menuPage("library","Подписки","feeds"),menuPage("library","Категории серверов","groups"),menuPage("library","Установка и обслуживание","installed")]},
+  {g:"Маршруты",items:[menuPage("routes","Все маршруты","list"),menuPage("routes","Схемы маршрутов","maps")]},
+  {g:"Каналы балансировщика",adm:true,items:[menuPage("channel","Все каналы")]},
+  {g:"Пул балансировщика",adm:true,items:[menuPage("nodes","Проверки узлов"),menuPage("pool-rules","Исключения из пула")]},
+  {g:"Серверы для выдачи",items:[menuPage("servers","Группы для выдачи","groups")]},
+  {g:"Оплата",items:[menuPage("users","Тарифы","plans"),menuPage("users","Платежи","payments"),menuPage("users","Промокоды","promos"),menuPage("users","Рефералы","ref"),menuPage("users","Бот и оплата","bot")]},
+  {g:"Сайт для пользователей",items:[menuPage("site","Настройки сайта","main"),menuPage("site","Инструкции","pages"),menuPage("site","Форум","forum")]},
+  {g:"Система",adm:true,items:[menuPage("settings","Общие настройки","main"),menuPage("settings","Все параметры","all"),menuPage("clients","Подключения клиентов"),menuPage("server","Состояние сервера"),menuPage("wg","WireGuard"),menuPage("term","Терминал"),menuPage("console","Журнал событий"),menuPage("backup","Резервные копии")]}
+];
+const POOL_TABS=new Set(["nodes","channel","channel-admin","pool-subs","pool-manual","pool-rules"]);
+const PANEL_HIDE=["server","clients","nodes","wg","channel","channel-admin","pool-subs","pool-manual","pool-rules"];
+const menuDefaults={users:"people", servers:"groups", site:"main",library:"list",routes:"list",settings:"main"};
+const menuOpened=new Map([["Серверы",true],["Маршруты",true],["Сервис",true],["Каналы балансировщика",true],["Пул балансировщика",true]]);
+function isMenuPage({tab,sub}){
+  return tab===TAB && (!sub || (SUB[tab]||menuDefaults[tab])===sub);
+}
+function renderNav(){
+  const nav=$("#nav");
+  nav.replaceChildren(...NAV.flatMap(({g,adm,items})=>{
+    const visible=items.filter(({tab})=>!(DATA?.role==="panel"&&PANEL_HIDE.includes(tab)));
+    if(!visible.length) return [];
+    const active=visible.some(isMenuPage);
+    const group=h("details",{class:"ng"+(adm?" adm":""),open:active||menuOpened.get(g)},
+      h("summary",{class:"lbl"},g),
+      visible.map(item=>h("button",{class:isMenuPage(item)?"on":"","aria-current":isMenuPage(item)?"page":null,
+        onclick:()=>go(item.tab,item.tab==="channel"?"":item.sub||undefined,item.tab==="users"?null:undefined)},item.title)));
+    group.ontoggle=()=>{ if(group.isConnected) menuOpened.set(g,group.open); };
+    return [group];
+  }));
+  $("#app").classList.toggle("admzone",NAV.some(g=>g.adm&&g.items.some(isMenuPage)));
+}
+function previewPageTitle(){
+  if(TAB==="channel"&&selectedChannel()) return selectedChannel().name;
+  return NAV.flatMap(group=>group.items).find(isMenuPage)?.title||TAB;
+}
+
+function previewViews(){
+  for(const tab of ["routes","library"]){ POOL_TABS.add(tab); PANEL_HIDE.push(tab); }
+  VIEWS.library=libraryPage;
+  VIEWS.routes=routesPage;
+  VIEWS.categories=categoriesPage;
+  VIEWS["pool-rules"]=VIEWS.nodes;
+  VIEWS.channel=channelView;
+}
+
+const channelList=()=>previewChannels.state.channels;
+const selectedChannel=()=>channelList().find(c=>c.id===SUB.channel);
+const channelPairs=()=>channelList().map(c=>[c.id,c.name]);
+const channelName=id=>channelList().find(c=>c.id===id)?.name||"—";
+const channelMembers=c=>USERS.filter(u=>u.channel===c.id);
+const channelButton=(label,fn)=>h("button",{class:"b s",onclick:fn},label);
+function deliveryChannelName(id){
+  return id==="assigned"?"Канал пользователя":id?channelName(id):"Только серверы";
+}
+function deliveryControls(d,group){
+  const key=group.builtin?"balancers":"b:"+group.slug;
+  const standard=!!group.id&&CAT.default_subs.includes(key);
+  const enabled=h("input",{type:"checkbox",checked:d.enabled,onchange:e=>d.enabled=e.target.checked});
+  const defaultChoice=h("input",{type:"checkbox",checked:standard||d.makeDefault,disabled:standard,onchange:e=>d.makeDefault=e.target.checked});
+  return h("div",{},h("div",{class:"row"},
+    h("label",{class:"route-choice"},enabled,"Группа включена"),
+    h("label",{class:"route-choice"},defaultChoice,"Выдавать по умолчанию")),
+    h("label",{},"Канал балансировщика для выдачи",h("select",{"aria-label":"Канал балансировщика для выдачи",onchange:e=>{
+      d.channelId=e.target.value;d.main=!!d.channelId;render();
+    }},[["","Без балансировщика"],["assigned","По назначению в карточке пользователя"],...channelPairs()].map(([id,title])=>
+      h("option",{value:id,selected:d.channelId===id},title)))),
+    d.main?h("p",{class:"hint"},"Пользователи группы получают все пять типов: "+previewChannels.types.map(([,title])=>title).join(", ")+"."):null);
+}
+function userDiagnostics(name){
+  const output=h("pre",{class:"mono","aria-live":"polite"});
+  const details=h("details",{},h("summary",{},"Ошибки подключений"),output);
+  details.ontoggle=async()=>{
+    if(!details.open)return;
+    output.textContent="Загрузка…";
+    try{
+      const {lines}=await api("GET","/api/logs?src=user&user="+encodeURIComponent(name)+"&after=0&limit=1000");
+      output.textContent=lines.map(l=>l.text).join("\n")||"Ошибок нет";
+    }catch(e){output.textContent=e.message;}
+  };
+  return details;
+}
+function channelDirectory(editable=true){
+  return h("div",{class:"card tw"},h("h2",{},"Каналы балансировщика"),h("table",{},
+    h("tr",{},["Канал","Узлы","Пользователи"].map(t=>h("th",{},t))),
+    channelList().map(c=>h("tr",{},h("td",{},editable?channelButton(c.name,()=>go("channel",c.id)):c.name,
+      c.id===previewChannels.state.defaultId?h("span",{class:"tag"},"Для новых пользователей"):null),
+      h("td",{},effectiveTags(c).size),h("td",{},channelMembers(c).length)))));
+}
+function channelView(){
+  const c=selectedChannel();
+  const name=h("input",{"aria-label":"Название канала",placeholder:"Название канала",value:c?.name||""});
+  const applyName=()=>{
+    const value=name.value.trim();
+    if(!value||channelList().some(other=>other!==c&&other.name.toLowerCase()===value.toLowerCase()))
+      return toast("Введите уникальное название канала",true);
+    if(!c) return go("channel",previewChannels.create(value).id);
+    c.name=value;
+    previewChannels.persist();
+    render();
+  };
+  if(!c){
+    const defaultSelect=h("select",{"aria-label":"Канал для новых пользователей"},channelList().map(item=>
+      h("option",{value:item.id,selected:item.id===previewChannels.state.defaultId},item.name)));
+    return h("div",{},channelDirectory(),h("div",{class:"card"},h("h2",{},"Новый канал"),
+      h("div",{class:"row"},name,channelButton("Создать канал",applyName))),
+      h("div",{class:"card"},h("h2",{},"Канал при регистрации"),
+      h("div",{class:"row"},defaultSelect,channelButton("Сохранить",()=>{
+        previewChannels.state.defaultId=defaultSelect.value; previewChannels.persist(); render();
+      }))));
+  }
+  const {nodes:all,groups}=previewChannels.inventory(), pool=all.filter(n=>effectiveTags(c).has(n.tag));
+  const groupChecks=groups.map(g=>h("input",{type:"checkbox",checked:(c.groupIds||[]).includes(g.id)}));
+  const choices=all.map(n=>h("input",{type:"checkbox",checked:c.tags.includes(n.tag),value:n.tag,disabled:!n.allowed}));
+  const modes=previewChannels.types.map(([mode,title])=>{
+    const binding=c.bindings[mode]||{}, target=pool.find(n=>n.tag===binding.node);
+    return {mode,title,policy:binding.policy,bound_tag:binding.node,bound_node:target?.name};
+  });
+  const candidates=USERS.filter(u=>u.channel!==c.id);
+  const person=h("select",{"aria-label":"Пользователь"},candidates.map(u=>h("option",{value:u.name},u.nick)));
+  return h("div",{},
+    h("div",{class:"card"},h("h2",{},"Название канала"),h("div",{class:"row"},name,channelButton("Сохранить название",applyName))),
+    h("div",{class:"card"},h("h2",{},"Выходные узлы"),
+      h("h3",{},"Категории"),groups.map((g,i)=>h("label",{class:"route-choice"},groupChecks[i],g.name)),
+      h("h3",{},"Отдельные серверы"),
+      all.map((n,i)=>h("label",{class:"row"},choices[i],n.name,n.allowed?"":"· исключён из пула")),
+      channelButton("Сохранить узлы",()=>{
+        c.tags=choices.filter(input=>input.checked).map(input=>input.value);
+        c.groupIds=groups.filter((_,i)=>groupChecks[i].checked).map(g=>g.id);
+        previewChannels.persist(); render();
+      })),
+    outboundControls({nodes:pool,modes},false,c),
+    h("div",{class:"card"},h("h2",{},"Пользователи канала"),
+      channelMembers(c).map(u=>h("span",{class:"tag"},u.nick)),
+      channelMembers(c).length?null:h("div",{class:"hint"},"Пока никого"),
+      candidates.length?h("div",{class:"row"},person,channelButton("Назначить канал",async()=>{
+        try{await api("POST","/api/users/"+encodeURIComponent(person.value)+"/channel",{channel:c.id});await load();}catch(e){toast(e.message,true);}
+      })):null));
+}
+
+function categoriesPage(){
+  const {nodes,groups}=previewChannels.inventory();
+  const own=previewChannels.state.collections;
+  const editor=h("div",{});
+  function edit(group){
+    const name=h("input",{"aria-label":"Название категории",placeholder:"Например, европейские выходы",value:group?.name||""});
+    const choices=nodes.map(n=>h("input",{type:"checkbox",checked:group?.tags.includes(n.tag)}));
+    editor.replaceChildren(h("div",{class:"card"},h("h2",{},group?"Изменить категорию":"Новая категория"),name,
+      nodes.map((n,i)=>h("label",{class:"route-choice"},choices[i],n.name,h("small",{},n.origin==="manual"?"Вручную":"Из подписки"))),
+      channelButton("Сохранить категорию",()=>{
+        const title=name.value.trim();
+        if(!title||groups.some(g=>g.id!==group?.id&&g.name.toLowerCase()===title.toLowerCase())) return toast("Введите уникальное название",true);
+        const tags=nodes.filter((_,i)=>choices[i].checked).map(n=>n.tag);
+        if(group) Object.assign(group,{name:title,tags});
+        else own.push({id:crypto.randomUUID(),kind:"Своя категория",name:title,tags});
+        previewChannels.persist(); render();
+      }),channelButton("Отмена",()=>editor.replaceChildren())));
+    name.focus();
+  }
+  function groupCard(g){
+    const members=nodes.filter(n=>g.tags.includes(n.tag));
+    return h("details",{class:"card"},h("summary",{},h("b",{},g.name)," · "+members.length),
+      members.length?nodeTable(members,{pools:true}):h("p",{class:"hint"},"В этой категории пока нет серверов."),
+      own.includes(g)?channelButton("Изменить состав",()=>edit(g)):null);
+  }
+  return h("div",{},channelButton("+ Своя категория",()=>edit(null)),editor,
+    ["Подписка","Добавлены вручную","Своя категория"].map((kind,i)=>h("section",{},
+      h("h2",{},["По подпискам","Добавлены вручную","Свои категории"][i]),
+      groups.filter(g=>g.kind===kind).map(groupCard),
+      kind==="Своя категория"&&!own.length?h("p",{class:"hint"},"Здесь можно объединить серверы из разных источников для одного маршрута."):null)));
+}
+
+function routeOptions(){
+  const {nodes,groups}=previewChannels.inventory();
+  return [...groups.map(g=>({id:"group:"+g.id,name:g.name,kind:"Категория",nodes:nodes.filter(n=>g.tags.includes(n.tag)&&n.allowed)})),
+    ...nodes.map(n=>({id:"node:"+n.tag,name:n.name,kind:"Сервер",nodes:n.allowed?[n]:[]}))];
+}
+function routeDiagram(steps,options){
+  const stop=(kind,title,detail,missing=false)=>h("div",{class:"route-stop"+(missing?" unavailable":"")},
+    h("small",{},kind),h("b",{},title),detail?h("small",{},detail):null);
+  const stops=[stop("Вход","Клиент"),...steps.map(id=>{
+    const item=options.find(o=>o.id===id);
+    if(!item) return stop("Переход","Источник удалён","Выберите замену",true);
+    return stop(item.kind,item.name,item.kind==="Категория"?
+      (item.nodes.length?"Один из: "+item.nodes.map(n=>n.name).join(", "):"Нет доступных серверов"):
+      (item.nodes.length?item.nodes[0].server:"Исключён из пула"),!item.nodes.length);
+  }),stop("Выход","Интернет")];
+  return h("div",{class:"route-flow","aria-label":"Схема маршрута"},stops.flatMap((s,i)=>i?[h("span",{class:"route-arrow","aria-hidden":"true"},"→"),s]:[s]));
+}
+function routesPage(){
+  const routes=previewChannels.state.routes, options=routeOptions();
+  const draftHost=h("div",{});
+  function edit(route){
+    const steps=route?[...route.steps]:[];
+    const name=h("input",{"aria-label":"Название маршрута",placeholder:"Название маршрута",value:route?.name||""});
+    const body=h("div",{}), scheme=h("div",{});
+    function picker(selected){
+      const select=h("select",{"aria-label":"Сервер или категория"},h("option",{value:""},"Выберите переход"),
+        ["Категория","Сервер"].map(kind=>h("optgroup",{label:kind==="Сервер"?"Серверы":"Категории"},options.filter(o=>o.kind===kind)
+          .map(o=>h("option",{value:o.id,disabled:!o.nodes.length},o.name+(!o.nodes.length?" · недоступно":""))))));
+      select.value=selected||""; return select;
+    }
+    function draw(){
+      const add=picker("");
+      body.replaceChildren(...steps.map((id,i)=>{
+        const input=picker(id);
+        input.onchange=()=>{steps[i]=input.value;draw();};
+        const move=(label,offset)=>h("button",{class:"b s",disabled:!steps[i+offset],"aria-label":label,onclick:()=>{
+          [steps[i],steps[i+offset]]=[steps[i+offset],steps[i]]; draw();
+        }},offset<0?"↑":"↓");
+        return h("div",{class:"row route-step"},h("b",{},String(i+1)),input,move("Раньше",-1),move("Позже",1),
+          channelButton("Убрать",()=>{steps.splice(i,1);draw();}));
+      }),h("div",{class:"row route-step"},add,channelButton("Добавить переход",()=>{
+        if(!add.value) return toast("Выберите сервер или категорию",true);
+        steps.push(add.value); draw();
+      })));
+      scheme.replaceChildren(routeDiagram(steps,options));
+    }
+    draw();
+    draftHost.replaceChildren(h("div",{class:"card"},h("h2",{},route?"Изменить маршрут":"Новый маршрут"),name,
+      h("p",{class:"hint"},"Каждый переход — отдельный сервер или один доступный сервер из категории."),body,scheme,
+      channelButton("Сохранить маршрут",()=>{
+        const title=name.value.trim();
+        if(!title||routes.some(r=>r!==route&&r.name.toLowerCase()===title.toLowerCase())) return toast("Введите уникальное название",true);
+        if(!steps.length||steps.some(id=>!options.find(o=>o.id===id)?.nodes.length)) return toast("Для каждого перехода нужен доступный сервер",true);
+        if(route) Object.assign(route,{name:title,steps}); else routes.push({id:crypto.randomUUID(),name:title,steps});
+        previewChannels.persist();render();
+      }),channelButton("Отмена",()=>draftHost.replaceChildren())));
+    name.focus();
+  }
+  const tab=SUB.routes||"list";
+  const actions=route=>h("div",{class:"row"},channelButton("Изменить",()=>edit(route)),channelButton("Удалить",()=>{
+        if(!confirm("Удалить маршрут «"+route.name+"»?")) return;
+        routes.splice(routes.indexOf(route),1);previewChannels.persist();render();
+      }));
+  const chain=r=>r.steps.map(id=>options.find(o=>o.id===id)?.name||"Источник удалён").join(" → ");
+  if(tab==="maps")return h("div",{},draftHost,routes.length?routes.map(r=>h("div",{class:"card"},h("h2",{},r.name),routeDiagram(r.steps,options),actions(r))):channelButton("+ Создать маршрут",()=>edit(null)));
+  return h("div",{},draftHost,catalogList({records:routes,headers:["Маршрут","Переходы",""],searchText:r=>r.name+" "+chain(r),
+    placeholder:"Поиск по маршруту или переходу",addLabel:"+ Создать маршрут",onAdd:()=>edit(null),
+    cells:r=>[h("b",{},r.name),chain(r),actions(r)]}));
+}
+
+function catalogList({headers,records,searchText,cells,placeholder,addLabel,onAdd,filters=[]}){
+  const rows=h("tbody",{});
+  const query=h("input",{type:"search",class:"grow","aria-label":placeholder,placeholder,oninput:draw});
+  const filter=h("select",{"aria-label":"Категория",onchange:draw},h("option",{value:""},"Все категории"),
+    filters.map(g=>h("option",{value:g.id},g.name)));
+  function draw(){
+    const term=query.value.trim().toLowerCase(), group=filters.find(g=>g.id===filter.value);
+    const shown=records.filter(r=>searchText(r).toLowerCase().includes(term)&&(!group||group.tags.includes(r.tag)));
+    rows.replaceChildren(...shown.map(r=>h("tr",{},cells(r).map(cell=>h("td",{},cell)))),
+      ...(shown.length?[]:[h("tr",{},h("td",{colspan:headers.length,class:"hint"},"Записей не найдено"))]));
+  }
+  draw();
+  return h("div",{class:"card"},h("div",{class:"row catalog-tools"},query,filters.length?filter:null,h("button",{class:"b",onclick:onAdd},addLabel)),
+    h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},headers.map(s=>h("th",{},s)))),rows)));
+}
+function libraryPage(){
+  const lib=previewChannels.state.library;
+  const tab=SUB.library||"list", host=h("div",{});
+  if(tab==="groups") return categoriesPage();
+  if(tab==="installed") return vNet();
+  const feedTab=tab==="feeds";
+  function edit(record){
+    const title=h("input",{value:record?.name||"","aria-label":"Название",placeholder:"Название"});
+    const linkInput=feedTab||!record||!!record.url;
+    const address=h("input",{value:(linkInput?record?.url:record?.server)||"","aria-label":"Адрес",placeholder:feedTab?"https://provider.example/sub/…":linkInput?"vless://…":"Адрес сервера"});
+    const custom=previewChannels.state.collections;
+    const sample=feedTab?h("textarea",{"aria-label":"Узлы из подписки",placeholder:"vless://… или trojan://… — по одной ссылке на строку"}):null;
+    const checks=custom.map(g=>h("input",{type:"checkbox",checked:record&&g.tags.includes(record.tag)}));
+    const automatic=record&&!feedTab?previewChannels.inventory().groups.filter(g=>!custom.includes(g)&&g.tags.includes(record.tag)):[];
+    function submit(){
+      const name=title.value.trim(), value=address.value.trim();
+      if(!name||!value) return toast("Введите название и адрес",true);
+      let parsed;
+      if(linkInput){
+        try{parsed=new URL(value);}catch{return toast("Проверьте ссылку",true);}
+        if(feedTab?!["https:","http:"].includes(parsed.protocol):!["vless:","vmess:","ss:","trojan:","hysteria2:","hy2:","tuic:","socks:","socks5:"].includes(parsed.protocol))return toast("Проверьте тип ссылки",true);
+        if((feedTab?lib.feeds:lib.records).some(r=>r!==record&&r.url===value)) return toast("Эта ссылка уже есть в каталоге",true);
+      }
+      if(feedTab){
+        const imports=[];
+        for(const entry of lines(sample.value)){
+          try{
+            const u=new URL(entry);
+            if(!["vless:","vmess:","ss:","trojan:","hysteria2:","hy2:","tuic:","socks:","socks5:"].includes(u.protocol)) throw Error();
+            imports.push([entry,u]);
+          }catch{return toast("Проверьте ссылки серверов подписки",true);}
+        }
+        const feed=record||{id:crypto.randomUUID(),tags:[]};
+        Object.assign(feed,{name,url:value});
+        for(const [entry,u] of imports){
+          let n=lib.records.find(r=>r.url===entry);
+          if(!n){
+            let label=u.hash.slice(1); try{label=decodeURIComponent(label);}catch{}
+            n={tag:crypto.randomUUID(),url:entry,name:label||u.hostname,server:u.hostname,type:u.protocol.slice(0,-1),origin:"subscription",allowed:true,score:1,modes:[]};
+            lib.records.push(n);
+          }
+          if(!feed.tags.includes(n.tag))feed.tags.push(n.tag);
+        }
+        if(!record) lib.feeds.push(feed);
+      }else{
+        const n=record||{tag:crypto.randomUUID(),origin:"manual",score:1,allowed:true,modes:[]};
+        Object.assign(n,{name,server:parsed?.hostname||value});
+        if(parsed) Object.assign(n,{url:value,type:parsed.protocol.slice(0,-1)});
+        if(!record) lib.records.push(n);
+        custom.forEach((g,i)=>{g.tags=g.tags.filter(tag=>tag!==n.tag);if(checks[i].checked)g.tags.push(n.tag);});
+      }
+      previewChannels.persist();render();
+    }
+    host.replaceChildren(h("div",{class:"card"},h("h2",{},feedTab?"Подписка":"Карточка сервера"),
+      h("label",{},"Название",title),h("label",{},linkInput?"Ссылка":"Адрес сервера",address),
+      feedTab?h("div",{},h("p",{class:"hint"},"У подписки своя категория. Чтобы проверить импорт локально, вставьте ссылки серверов из подписки."),sample):h("div",{},
+        h("h3",{},"Категории сервера"),automatic.map(g=>h("span",{class:"tag"},g.name)),
+        custom.map((g,i)=>h("label",{class:"route-choice"},checks[i],g.name)),
+        !custom.length?h("p",{class:"hint"},"Свои категории можно создать в левом меню «Серверы → Категории серверов»."):null),
+      channelButton("Сохранить",submit),channelButton("Отмена",()=>host.replaceChildren())));
+    title.focus();
+  }
+  const groups=previewChannels.inventory().groups;
+  return h("div",{},host,catalogList({
+    headers:feedTab?["Подписка","Серверы",""]:["Сервер","Категории",""], records:feedTab?lib.feeds:lib.records,
+    searchText:r=>r.name+" "+(feedTab?maskSrc(r.url):r.server),placeholder:feedTab?"Поиск подписки":"Поиск по названию или адресу",
+    filters:feedTab?[]:groups,addLabel:feedTab?"+ Добавить подписку":"+ Добавить сервер",onAdd:()=>edit(null),
+    cells:r=>[h("div",{},h("b",{},r.name),h("div",{class:"muted"},feedTab?maskSrc(r.url):r.server)),
+      feedTab?r.tags.length:h("div",{},groups.filter(g=>g.tags.includes(r.tag)).map(g=>h("span",{class:"tag"},g.name))),
+      channelButton("Изменить",()=>edit(r))]
+  }));
+}
+
+function effectiveTags(channel){
+  const groups=previewChannels.inventory().groups.filter(g=>(channel.groupIds||[]).includes(g.id));
+  return new Set([...channel.tags,...groups.flatMap(g=>g.tags)]);
+}
+
+// Illustrative minute samples for the isolated preview.
+const overviewMetrics=[
+  {id:"cpu",name:"Процессор",unit:"%",host:34,service:11},
+  {id:"memory",name:"Оперативная память",unit:"ГиБ",host:6.4,service:1.6},
+  {id:"disk",name:"Место на диске",unit:"ГиБ",host:83,service:9},
+  {id:"read",name:"Чтение с диска",unit:"МиБ/с",host:23,service:6},
+  {id:"write",name:"Запись на диск",unit:"МиБ/с",host:12,service:4},
+  {id:"rx",name:"Входящий трафик",unit:"Мбит/с",host:148,service:89},
+  {id:"tx",name:"Исходящий трафик",unit:"Мбит/с",host:126,service:74},
+  {id:"incoming",name:"Принятые HTTP-запросы",unit:"запр/с",host:62,service:43},
+  {id:"outgoing",name:"Отправленные HTTP-запросы",unit:"запр/с",host:27,service:15}
+];
+function sampleOverviewMetric(metric,index,lastMinute){
+  return Array.from({length:61},(_,i)=>{
+    const minute=lastMinute-60+i, phase=minute*.23+index;
+    const amplitude=metric.id==="disk"?.006:metric.id==="memory"?.06:.32;
+    const host=metric.host*(1+amplitude*(.55*Math.sin(phase)+.45*Math.cos(phase*.4)));
+    const service=metric.service*(1+amplitude*(.6*Math.sin(phase-.5)+.4*Math.cos(phase*.7)));
+    return {t:minute*60,host,service};
+  });
+}
+function overviewTelemetry(){
+  const minute=Math.floor(Date.now()/60000);
+  const tiles=overviewMetrics.map((metric,index)=>{
+    const points=sampleOverviewMetric(metric,index,minute);
+    const fmt=v=>v.toLocaleString("ru-RU",{maximumFractionDigits:1})+" "+metric.unit;
+    const last=points[points.length-1];
+    const series=[{key:"host",label:"Сервер целиком",color:"#7aa7ff"},
+      {key:"service",label:"VPN-сервис",color:"#efad72"}];
+    const tile=chart(metric.name,points,series,{fmt,max:metric.id==="cpu"?100:undefined});
+    tile.querySelectorAll(".legend > span").forEach((label,i)=>{
+      label.append(" ",h("b",{},fmt(last[series[i].key])));
+    });
+    return tile;
+  });
+  return h("section",{},h("div",{class:"sec"},h("h3",{},"Нагрузка сервера и VPN-сервиса")),
+    h("p",{class:"hint"},"Демонстрационные данные за последний час. Рядом с легендой — значения за последнюю минуту."),
+    h("div",{class:"overview-load"},tiles));
+}
+function personalLinkRow(item){
+  return h("div",{class:"lnk personal-link"},h("span",{class:"t"},item.title),h("code",{class:"mono"},item.link),
+    copyBtn(item.link),h("button",{class:"b s",onclick:()=>showQR(item.title,item.link)},"QR"));
+}
+
+function hashOf(){ const p=[TAB]; const s=SUB[TAB]; if(s||(TAB==="users"&&USEL)) p.push(s||"people"); if(TAB==="users"&&USEL) p.push(encodeURIComponent(USEL)); return "#"+p.join("/"); }
+function setHash(push){ const nh=hashOf(); if(location.hash===nh) return; try{ (push?history.pushState:history.replaceState).call(history,null,"",nh); }catch(e){} }
+function readHash(){
+  const p=(location.hash.slice(1)||"overview").split("/");
+  if(p[0]&&NAV.some(g=>g.items.some(i=>i.tab===p[0]))){ TAB=p[0]; if(p[1]) SUB[TAB]=p[1]; else delete SUB[TAB]; if(TAB==="users"){ USEL=p[2]?decodeURIComponent(p[2]):null; } }
+}
+function go(tab,sub,arg){ if(["categories","pool-subs","pool-manual"].includes(tab)){sub=({categories:"groups","pool-subs":"feeds","pool-manual":"list"})[tab];tab="library";} TAB=tab; if(sub!==undefined) SUB[tab]=sub; if(tab==="users"&&arg!==undefined) USEL=arg; $("#side").classList.remove("open"); setHash(true); load(); window.scrollTo(0,0); }
+function subGo(id){ SUB[TAB]=id; if(TAB==="users") USEL=null; setHash(true); render(); }
+window.addEventListener("popstate",()=>{ readHash(); load(); });
+function subNav(items,cur,on){ return h("div",{class:"sub"},items.map(([id,t])=>h("button",{class:id===cur?"on":"",onclick:()=>on(id)},t))); }
+function pageHead(extra){ return h("div",{class:"pagehead"},h("h1",{},previewPageTitle()),extra||null); }
+
+async function load(){
+  renderNav();
+  try{
+    const t=TAB;
+    if (t==="overview"||POOL_TABS.has(t)){ DATA=await api("GET","/api/overview"); }
+    if (t==="overview"){ [USERS,ACCS,PAYS]=await Promise.all([api("GET","/api/users"),api("GET","/api/accounts").catch(()=>[]),api("GET","/api/payments").catch(()=>[])]); }
+    if (t==="overview"||t==="servers"){ try{ NETTR=await api("GET","/api/traffic/network"); }catch(e){ NETTR=null; } }
+    if (t==="settings"||POOL_TABS.has(t)){ SET=await api("GET","/api/settings"); }
+    if (t==="channel"||t==="channel-admin"){ USERS=await api("GET","/api/users"); }
+    if (t==="users"){ await loadUsersData(); }
+    if(t==="library"&&SUB.library==="installed") NET=await api("GET","/api/servers");
+    if (t==="servers"){ [CAT,USERS,PLANS,NET]=await Promise.all([api("GET","/api/catalog"),api("GET","/api/users"),api("GET","/api/plans"),api("GET","/api/servers")]); }
+    if (t==="site"){ [SITE,PAGES]=await Promise.all([api("GET","/api/site"),api("GET","/api/site/pages").then(r=>r.pages)]); if(SUB.site==="forum"){ FORUM=await api("GET","/api/forum/topics"); if(FTOPIC){ try{ FTOPIC=await api("GET","/api/forum/topics/"+FTOPIC.topic.id); }catch(e){ FTOPIC=null; } } } }
+    if (t==="wg"){ WG=await api("GET","/api/wg"); }
+    if (t==="backup"){ BK=await api("GET","/api/backups"); }
+    if (t==="server"){ [STAT,HIST]=await Promise.all([api("GET","/api/stats"),api("GET","/api/stats/history?range="+RANGE)]); }
+    if (t==="clients"){ STAT=await api("GET","/api/stats"); }
+    if (!DATA) DATA=await api("GET","/api/overview");
+  }catch(e){ if(TOKEN) toast(e.message,true); return; }
+  if (DATA.role==="panel" && PANEL_HIDE.includes(TAB)){ TAB="users"; setHash(); return load(); }
+  renderNav();
+  const s=DATA.snapshot, st=$("#state");
+  if (DATA.role==="panel"){ st.textContent="панель"; st.className="pill ok"; return render(); }
+  st.textContent = !DATA.ready ? "sing-box не отвечает" : s.net_down ? "нет связи у сервера" : "работает";
+  st.className="pill "+(!DATA.ready||s.net_down?"bad":"ok");
+  render();
+}
+const VIEWS={};
+function render(){
+  const m=$("#main"); const v=VIEWS[TAB];
+  const scroll=window.scrollY;
+  m.replaceChildren(pageHead(), v?v():h("div",{class:"hint"},"нет такой вкладки"));
+  if(TAB==="users"||TAB==="servers"||TAB==="channel") window.scrollTo(0,scroll);
+}
+
+function fmtSpeed(k){ return k>0? (k>=1000? (k/1000).toFixed(0)+" Мбит/с": k+" кбит/с") : "—"; }
+function nodeStatus(n){
+  if (n.exclusion) return ["исключён по правилу","bad"];
+  if (n.current) return ["текущий","ok"]; if (n.pinned) return ["закреплён","ok"];
+  if (n.exit_country && !n.allowed) return ["исключён: "+n.exit_country,"bad"];
+  if (!n.exit_country && n.allowed===false) return ["страна не определена","warn"];
+  if (n.quarantined) return ["карантин","warn"]; if (n.score<=0) return ["не работает","bad"];
+  if (n.quality==="slow") return ["медленный, не выбирается","warn"];
+  if (n.quality&&n.quality.startsWith("service:")) return [n.quality.slice(8)+" не открывается","warn"];
+  return ["в резерве","muted"];
+}
+function fmtDT(ts){ if(!ts) return "—"; const d=new Date(ts*1000); return d.toLocaleDateString([],{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}); }
+function speedCell(n){
+  const hist=(n.speed_hist||[]).slice().reverse();
+  const old=n.speed_at&&Date.now()/1000-n.speed_at>86400;
+  const tip=hist.length?hist.map(p=>fmtDT(p.t)+": "+fmtSpeed(p.k)).join("\n"):"измерений ещё не было";
+  const slow=n.quality==="slow";
+  return h("div",{title:tip},
+    h("div",{class:slow?"bad":""},n.speed_at?fmtSpeed(n.speed_kbps):"—"),
+    n.speed_at?h("div",{class:"muted",style:"font-size:11px"+(old?";opacity:.7":"")},(old?"старое · ":"")+fmtDT(n.speed_at)):null,
+    n.speed_err&&n.speed_try?h("div",{class:"warn",style:"font-size:11px",title:n.speed_err},"попытка "+fmtDT(n.speed_try)+" не удалась"):null);
+}
+function svcCell(n){
+  const sv=n.services||{}, names=Object.keys(sv).sort();
+  if(!names.length) return h("span",{class:"muted"},"—");
+  return h("div",{style:"display:flex;flex-wrap:wrap;gap:3px;max-width:240px"},names.map(k=>{ const r=sv[k];
+    return h("span",{class:"chip "+(r.ok?"":"bad"),style:"margin:0;padding:1px 6px;font-size:11px",title:k+": "+(r.ok?"открывается, "+r.ms+" мс":"не открывается"+(r.e?" ("+r.e+")":""))+"\n"+fmtDT(r.t)},(r.ok?"✓ ":"✗ ")+k); }));
+}
+function card(k,v,cls){ return h("div",{class:"card"},h("div",{class:"k"},k),h("div",{class:"v "+(cls||"")},v)); }
+
+function gwText(d){
+  const g=d.gateway; if(!g) return d.gateway_error?"не отвечает":"нет данных";
+  if(g.active<0) return "ждёт конфигурацию";
+  let live=0, old=0, n=0; (g.slots||[]).forEach(s=>{ if(s.role==="active") live=s.conns; else { old+=s.conns; n++; } });
+  return live+" подключ."+(n?" (+"+old+" на старой)":"");
+}
+
+// netTrafficCard: the traffic of the whole network, every server separately and the sum.
+function netTrafficCard(){
+  if(!NETTR||!NETTR.servers||!NETTR.servers.length) return null;
+  const t=NETTR.total;
+  return h("div",{class:"card tw"},h("h2",{},"Трафик всей сети"),
+    h("div",{class:"hint"},"Складывается с этого сервера и всех подключённых: узлы сами присылают счётчики своих пользователей."),
+    h("table",{},h("tr",{},["Сервер","За 30 дней ↓","↑","Всего ↓","↑"].map(x=>h("th",{},x))),
+      NETTR.servers.map(x=>h("tr",{},h("td",{},x.name,x.kind?h("span",{class:"muted"}," · "+(x.kind==="balancer"?"балансировщик":"конечный сервер")):null),
+        h("td",{},fmtBytes(x.d30_down)),h("td",{},fmtBytes(x.d30_up)),h("td",{},fmtBytes(x.down)),h("td",{},fmtBytes(x.up)))),
+      h("tr",{},h("td",{},h("b",{},"Итого")),h("td",{},h("b",{},fmtBytes(t.d30_down))),h("td",{},h("b",{},fmtBytes(t.d30_up))),h("td",{},h("b",{},fmtBytes(t.down))),h("td",{},h("b",{},fmtBytes(t.up))))));
+}
+
+let WG=null, WGTEXT=null;
+async function wgText(name, format, endpoint){
+  try{
+    const r=await fetch("/api/wg/peers/"+encodeURIComponent(name)+"/config?format="+format+(endpoint?"&endpoint="+encodeURIComponent(endpoint):""),{headers:{Authorization:"Bearer "+TOKEN}});
+    const t=await r.text(); if(!r.ok){ let e=t; try{e=JSON.parse(t).error}catch(_){} throw new Error(e); }
+    WGTEXT={name,format,endpoint:endpoint||WG.endpoint,text:t}; render();
+  }catch(e){ toast(e.message,true); }
+}
+function vWG(){
+  if(!WG) return h("div",{class:"hint"},"загрузка…");
+  const name=h("input",{placeholder:"имя, например home",class:"grow",maxlength:32});
+  const subs=h("input",{placeholder:"192.168.50.0/24",value:"192.168.50.0/24",class:"grow"});
+  const add=async()=>{ try{ WG=await api("POST","/api/wg/peers",{name:name.value,subnets:subs.value.split(/[,\s]+/).filter(Boolean)}); toast("Пара создана. Туннель поднимется на сервере в течение 30 секунд"); wgText(name.value.trim(),"routeros"); }catch(e){ toast(e.message,true);} };
+  const op=async(n,o)=>{ try{ WG=await api("POST","/api/wg/peers/"+encodeURIComponent(n)+"/"+o); render(); }catch(e){ toast(e.message,true);} };
+  const del=async n=>{ if(!confirm("Удалить пару «"+n+"»? Туннель этого роутера перестанет работать.")) return; try{ WG=await api("DELETE","/api/wg/peers/"+encodeURIComponent(n)); if(WGTEXT&&WGTEXT.name===n) WGTEXT=null; render(); }catch(e){ toast(e.message,true);} };
+  let box=null;
+  if(WGTEXT){
+    const ep=h("input",{value:WGTEXT.endpoint,style:"width:260px"});
+    box=h("div",{class:"card"},h("h2",{},(WGTEXT.format==="wgquick"?"Профиль WireGuard":"Скрипт для MikroTik")+": "+WGTEXT.name),
+      h("div",{class:"hint"},WGTEXT.format==="wgquick"?"Импортируйте в приложение WireGuard (телефон, ноутбук): весь трафик устройства пойдёт через балансировщик.":"RouterOS 7: откройте New Terminal на роутере и вставьте. В файле есть закрытый ключ роутера, не показывайте его посторонним."),
+      h("div",{class:"row",style:"margin:8px 0"},h("span",{class:"muted"},"Адрес сервера для роутера:"),ep,h("button",{class:"b s",onclick:()=>wgText(WGTEXT.name,WGTEXT.format,ep.value.trim())},"Применить"),
+        h("span",{class:"hint"},"из дома это адрес сервера в вашей сети (например 192.168.0.10), снаружи - внешний IP или имя")),
+      h("textarea",{readonly:true,style:"min-height:320px;font-family:monospace;font-size:12px;white-space:pre"},WGTEXT.text),
+      h("div",{class:"row",style:"margin-top:8px"},copyBtn(WGTEXT.text),h("button",{class:"b s",onclick:()=>{WGTEXT=null;render();}},"Закрыть")));
+  }
+  return h("div",{},
+    h("div",{class:"card"},h("h2",{},"WireGuard: домашняя сеть через балансировщик"),
+      h("div",{class:"hint"},"Роутер (MikroTik и любой с WireGuard) соединяется с сервером одним туннелем. Всё, что отдельная подсеть за роутером отправляет в туннель, выходит через пул узлов с теми же фильтром, выбором узла и страновой политикой, что и у приложений. Устройствам ничего настраивать не нужно: в сеть с VPN их переключают на роутере (другой порт или Wi-Fi, или адресный список)."),
+      h("div",{class:"grid"},card("Порт на сервере",WG.port+"/udp"),card("Адрес сервера в туннеле",WG.server_address),card("Сеть туннеля",WG.network),card("Туннель",WG.running?"работает":(WG.peers.some(p=>p.enabled)?"поднимается":"нет пар"),WG.running?"ok":"")),
+      h("div",{class:"hint",style:"margin-top:8px"},"Публичный ключ сервера: ",h("span",{class:"mono"},WG.server_public_key),"  ",copyBtn(WG.server_public_key)),
+      h("div",{class:"hint"},"Проверьте, что UDP-порт "+WG.port+" открыт на сервере (ufw allow "+WG.port+"/udp) и проброшен на роутере, если подключаетесь снаружи.")),
+    h("div",{class:"card"},h("h2",{},"Новая пара"),
+      h("div",{class:"row"},name,subs,h("button",{class:"b",onclick:add},"Создать")),
+      h("div",{class:"hint"},"Имя: роутер или устройство. Подсеть: сеть за роутером, которая пойдёт в VPN (например 192.168.50.0/24). Для одного устройства (телефон, ноутбук) оставьте подсеть пустой и возьмите профиль WireGuard.")),
+    box,
+    h("div",{class:"card tw"},h("table",{},h("tr",{},["Имя","Адрес в туннеле","Подсети","Статус",""].map(t=>h("th",{},t))),
+      WG.peers.map(p=>h("tr",{},h("td",{},p.name),h("td",{class:"mono"},p.address),h("td",{class:"mono"},p.subnets.length?p.subnets.join(", "):"одно устройство"),
+        h("td",{},h("span",{class:p.enabled?"ok":"muted"},p.enabled?"включена":"отключена")),
+        h("td",{},h("div",{class:"row"},
+          h("button",{class:"b s",onclick:()=>wgText(p.name,"routeros")},"Скрипт MikroTik"),h("button",{class:"b s",onclick:()=>wgText(p.name,"wgquick")},"Профиль WireGuard"),
+          h("button",{class:"b "+(p.enabled?"d":"s"),onclick:()=>op(p.name,p.enabled?"disable":"enable")},p.enabled?"Отключить":"Включить"),h("button",{class:"b d",onclick:()=>del(p.name)},"Удалить")))))),
+      WG.peers.length?null:h("div",{class:"hint",style:"padding:10px"},"Пар пока нет.")));
+}
+
+// ---------------------------------------------------------------- site for users
+
+let PAGES=[];
+function pagesCard(){
+  const rows=PAGES.concat([{slug:"",title:"",body:"",sort:PAGES.length+1,published:true,isNew:true}]).map(pg=>{
+    const sl=h("input",{value:pg.slug,placeholder:"адрес, например ios",style:"width:140px",disabled:!pg.isNew}), ti=h("input",{value:pg.title,placeholder:"название",class:"grow"}),
+      so=h("input",{type:"number",value:pg.sort,style:"width:70px"}), pu=h("input",{type:"checkbox",checked:pg.published,style:"width:auto"}),
+      bo=h("textarea",{style:"width:100%;min-height:150px",placeholder:"## Заголовок\n1. Шаг первый\n- пункт\n**жирный**, `код`, [ссылка](https://example.com)"},pg.body);
+    return h("details",{style:"border-top:1px solid var(--line);padding:6px 0"},h("summary",{},(pg.isNew?"+ Новая страница":pg.title+" · /help/"+pg.slug)+(pg.published||pg.isNew?"":" · скрыта")),
+      h("div",{class:"row"},sl,ti,h("span",{class:"muted"},"порядок"),so,pu,h("span",{class:"muted"},"показывать")),bo,
+      h("div",{class:"row"},h("button",{class:"b",onclick:async()=>{ const slug=(pg.isNew?sl.value:pg.slug).trim(); try{ const r=await api("PUT","/api/site/pages/"+encodeURIComponent(slug),{title:ti.value,body:bo.value,sort:parseInt(so.value||"0",10),published:pu.checked}); PAGES=r.pages; toast("Страница сохранена"); render(); }catch(e){ toast(e.message,true); } }},"Сохранить"),
+        pg.isNew?null:h("button",{class:"b d",onclick:async()=>{ if(!confirm("Удалить страницу «"+pg.title+"»?")) return; try{ const r=await api("DELETE","/api/site/pages/"+pg.slug); PAGES=r.pages; render(); }catch(e){ toast(e.message,true); } }},"Удалить")));
+  });
+  return h("div",{class:"card"},h("h2",{},"Инструкции для пользователей"),
+    h("div",{class:"hint"},"Раздел /help на сайте виден всем без входа. Разметка: «## » заголовок, «- » список, «1. » нумерованный список, **жирный**, `код`, [текст](https://адрес). Любая другая разметка показывается как обычный текст."),rows);
+}
+function copyBtn(text){ return h("button",{class:"b s",onclick:async()=>{ try{ await navigator.clipboard.writeText(text); toast("Скопировано"); }catch(e){ prompt("Скопируйте:",text);} }},"Копировать"); }
+function linkRow(l){ return h("div",{class:"lnk"},h("span",{class:"t"},l.title),copyBtn(l.link),h("button",{class:"b s",onclick:()=>showQR(l.title,l.link)},"QR")); }
+async function showQR(title,text){
+  const img=h("img",{alt:"QR"}); const ov=h("div",{class:"qrov",onclick:e=>{ if(e.target===ov) ov.remove(); }},
+    h("div",{class:"qrbox"},h("h2",{style:"margin:0 0 10px;font-size:15px"},title),img,h("div",{class:"mono"},text),
+      h("div",{class:"row",style:"justify-content:center"},copyBtn(text),h("button",{class:"b",onclick:()=>ov.remove()},"Закрыть"))));
+  document.body.append(ov);
+  try{
+    const r=await fetch("/api/qr?d="+encodeURIComponent(text),{headers:{"Authorization":"Bearer "+TOKEN}});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const b=new Uint8Array(await r.arrayBuffer()); let bin=""; b.forEach(c=>bin+=String.fromCharCode(c));
+    img.src="data:image/png;base64,"+btoa(bin);
+  }catch(e){ img.replaceWith(h("div",{class:"bad"},"Не удалось построить QR: "+e.message)); }
+}
+function modeName(m){ return !m?"текущий":m==="speed"?"лучшая скорость":m==="ping"?"лучший пинг":m==="spread"?"по трафику":m==="stable"?"стабильный IP":m==="u"?"пользователи: текущий":m==="u-speed"?"пользователи: скорость":m==="u-ping"?"пользователи: пинг":/^x\d+$/.test(m)?"внешний сервер №"+m.slice(1):m; }
+
+// selected: list of keys, or null = "inherit" (the checkbox with o.inheritLabel is on)
+function subsPicker(selected,o){
+  o=o||{}; const cat=CAT?CAT.subs:[];
+  const inh=o.inheritLabel?h("input",{type:"checkbox",checked:selected==null,style:"width:auto"}):null;
+  const base=selected||o.fallback||[];
+  const boxes=cat.map(x=>({key:x.key,title:x.title,el:h("input",{type:"checkbox",checked:base.includes(x.key),style:"width:auto"})}));
+  const wrap=h("div",{},inh?h("label",{class:"row",style:"gap:6px;font-size:13px"},inh,o.inheritLabel):null,
+    h("div",{class:"checks"},boxes.map(b=>h("label",{},b.el,b.title))));
+  const sync=()=>boxes.forEach(b=>b.el.disabled=!!(inh&&inh.checked));
+  if(inh) inh.onchange=sync; sync();
+  return {el:wrap,get:()=>inh&&inh.checked?null:boxes.filter(b=>b.el.checked).map(b=>b.key)};
+}
+function subSource(u){ return u.sub_source==="user"?"список пользователя":u.sub_source==="plan"?"по тарифу"+((PLANS.find(p=>p.id===u.plan_id)||{}).name?" «"+PLANS.find(p=>p.id===u.plan_id).name+"»":""):"по умолчанию"; }
+
+function bars(title,pts,o){
+  const box=h("div",{class:"card"},h("h2",{},title));
+  const W=560,H=150,L=58,R=6,T=8,B=20, n=pts.length;
+  const max=niceMax(Math.max(1,...pts.map(p=>p.up+p.down)));
+  const bw=(W-L-R)/n, svg=sv("svg",{class:"bars",viewBox:"0 0 "+W+" "+H});
+  for(let i=0;i<=2;i++){ const v=max*i/2, y=T+(H-T-B)*(1-v/max); svg.append(sv("line",{class:"gl",x1:L,x2:W-R,y1:y,y2:y})); const tx=sv("text",{x:L-4,y:y+3,"text-anchor":"end"}); tx.textContent=fmtBytes(v); svg.append(tx); }
+  pts.forEach((p,i)=>{
+    const x=L+i*bw, hd=(H-T-B)*p.down/max, hu=(H-T-B)*p.up/max, y0=H-B;
+    const g=sv("g",{}); const t=sv("title",{}); t.textContent=o.label(p)+": ↓ "+fmtBytes(p.down)+" ↑ "+fmtBytes(p.up); g.append(t);
+    g.append(sv("rect",{x:x+1,y:y0-hd,width:Math.max(1,bw-2),height:hd,fill:"var(--c1)"}));
+    g.append(sv("rect",{x:x+1,y:y0-hd-hu,width:Math.max(1,bw-2),height:hu,fill:"var(--c3)"}));
+    g.append(sv("rect",{x:x,y:T,width:bw,height:H-T-B,fill:"transparent"}));
+    svg.append(g);
+    if(i%o.every===0){ const tx=sv("text",{x:x+bw/2,y:H-6,"text-anchor":"middle"}); tx.textContent=o.tick(p); svg.append(tx); }
+  });
+  box.append(h("div",{class:"legend"},h("span",{},h("i",{style:"background:var(--c1)"}),"скачано ↓"),h("span",{},h("i",{style:"background:var(--c3)"}),"отправлено ↑")),svg);
+  return box;
+}
+
+// ---------------------------------------------------------------- overview
+function userState(u){ // [text, class, key]
+  if(u.block_kind) return ["заблокирован","bad","blocked"];
+  if(!u.enabled) return ["отключён","muted","off"];
+  if(u.expires&&u.expires*1000<Date.now()) return ["срок вышел","warn","expired"];
+  if(!u.expires) return ["без срока","ok","active"];
+  const d=Math.ceil((u.expires*1000-Date.now())/864e5);
+  return d<=7?["осталось "+d+" дн.","warn","soon"]:["активен до "+fmtDay(u.expires),"ok","active"];
+}
+function fmtDay(ts){ return ts?new Date(ts*1000).toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"2-digit"}):"—"; }
+function poolMode(m){ return m&&(m==="u"||m.startsWith("u-")); }
+function quick(label,fn){ return h("button",{class:"b s",onclick:fn},label); }
+VIEWS.overview=function(){
+  const s=DATA.snapshot, nodes=s.nodes||[];
+  const alive=nodes.filter(n=>n.score>0&&n.allowed).length, excl=nodes.filter(n=>!n.allowed&&!n.exclusion).length;
+  const cur=nodes.find(n=>n.current);
+  const cc={}; nodes.forEach(n=>{ const c=n.exit_country||"?"; cc[c]=(cc[c]||0)+1; });
+  const st=USERS.map(userState).map(x=>x[2]);
+  const cnt=k=>st.filter(x=>x===k).length;
+  const pend=PAYS.filter(p=>p.status==="pending").length;
+  const nAdm=USERS.filter(u=>u.channel==="admin").length, nUsr=USERS.length-nAdm;
+  const admModes=(s.modes||[]).filter(m=>!poolMode(m.mode)), usrModes=(s.modes||[]).filter(m=>poolMode(m.mode));
+  const nUsrPool=nodes.filter(n=>n.pool==="users"||n.pool==="both").length;
+  return h("div",{},
+    h("div",{class:"sec"},h("h3",{},"Сервис")),
+    h("div",{class:"grid"},
+      card("Пользователей",USERS.length),
+      card("Активных",cnt("active")+cnt("soon"),"ok"),
+      card("Срок кончается за 7 дней",cnt("soon"),cnt("soon")?"warn":""),
+      card("Срок вышел",cnt("expired"),cnt("expired")?"warn":""),
+      card("Заблокировано",cnt("blocked"),cnt("blocked")?"bad":""),
+      card("Платежей ждут подтверждения",pend,pend?"warn":"")),
+    overviewTelemetry(),
+    DATA.public_url?h("div",{class:"card row"},h("b",{},"Личный кабинет"),h("a",{class:"mono grow",href:DATA.public_url,target:"_blank",rel:"noopener"},DATA.public_url),copyBtn(DATA.public_url)):null,
+    channelDirectory(false),
+    netTrafficCard(),
+    h("div",{class:"grid admzone",id:"admgrid"},
+      card("Узлов всего", nodes.length),
+      card("Допущено и живых", alive, alive?"ok":"bad"),
+      card("Исключено по стране", excl, excl?"warn":""),
+      card("Переключений", s.switches),
+      card("Шлюз", gwText(DATA), DATA.gateway&&DATA.gateway.active>=0?"ok":"bad")),
+    h("div",{class:"card adm"},h("h2",{},"Страны выхода"),
+      h("div",{}, Object.entries(cc).sort((a,b)=>b[1]-a[1]).map(([c,n])=>h("span",{class:"chip",style:"padding-right:10px"},c+" × "+n)))),
+    h("div",{class:"card adm"},h("h2",{},"Действия"),
+      h("div",{class:"row"},
+        h("button",{class:"b s",onclick:()=>act("/api/refresh")},"Скачать подписки сейчас"),
+        h("button",{class:"b s",onclick:()=>act("/api/recheck")},"Перемерить страны выхода"),
+        s.pinned? h("button",{class:"b",onclick:()=>act("/api/pin",{node:""})},"Снять закрепление"):null)),
+    h("div",{class:"card adm"},h("h2",{},"Последние переключения"),
+      h("div",{class:"tw"},h("table",{},h("tr",{},h("th",{},"Когда"),h("th",{},"Откуда"),h("th",{},"Куда"),h("th",{},"Причина")),
+        (DATA.switches||[]).map(r=>h("tr",{},h("td",{},new Date(r.ts).toLocaleString()),h("td",{},r.from||"—"),h("td",{},r.to),h("td",{},({failover:"отказ узла",better:"узел лучше",pinned:"закреплён вручную"})[r.reason]||r.reason)))))));
+};
+async function act(path, body){ try{ const r=await api("POST",path,body||{}); toast(r.ok||"готово"); setTimeout(load,800);}catch(e){ toast(e.message,true);} }
+
+function poolChip(n){ return h("span",{class:"tag"},channelList().filter(c=>effectiveTags(c).has(n.tag)).map(c=>c.name).join(", ")||"—"); }
+function outboundControls(snap, users, channel){
+  const modes=(snap.modes||[]).filter(m=>Boolean(poolMode(m.mode))===users);
+  if (DATA.role==="panel" || !modes.length) return null;
+  const nodes=snap.nodes||[], own=nodes.some(n=>n.pool==="users"||n.pool==="both");
+  const mode=h("select",{"aria-label":"Балансировщик"},modes.map(m=>h("option",{value:m.mode},m.title.replace(/^пользователи:\s*/i,""))));
+  const policy=h("select",{"aria-label":"Выбор выхода"},[["","Автоматически"],["pin","Закрепить с резервом"],["manual","Вручную, без резерва"]].map(([v,t])=>h("option",{value:v},t)));
+  const node=h("select",{"aria-label":"Выходной узел"});
+  const available=nodes.filter(n=>n.allowed && (channel || (users ? !own||n.pool!=="admin" : n.pool!=="users")))
+    .sort((a,b)=>a.name.localeCompare(b.name));
+  function updateNodes(selected){
+    const list=available.filter(n=>policy.value==="manual"||n.score>0);
+    const missing=selected&&!list.some(n=>n.tag===selected);
+    node.replaceChildren(h("option",{value:""},"Выберите узел"),
+      ...(missing?[h("option",{value:selected,disabled:true},selected+" · недоступен для выбора")]:[]),
+      ...list.map(n=>h("option",{value:n.tag},n.name+" · "+n.server+" · "+n.tag)));
+    node.value=selected||"";
+    node.disabled=!policy.value;
+  }
+  mode.onchange=()=>{
+    const current=modes.find(m=>m.mode===mode.value);
+    policy.value=current.policy||"";
+    updateNodes(current.bound_tag||current.tag);
+  };
+  policy.onchange=()=>updateNodes(node.value);
+  mode.onchange();
+  return h("div",{class:"card"},h("h2",{},"Выбор выхода по балансировщикам"),
+    h("div",{class:"tw"},h("table",{},h("tr",{},["Балансировщик","Текущий выход","Настроенный выход"].map(t=>h("th",{},t))),
+      modes.map(m=>h("tr",{},h("td",{},m.title.replace(/^пользователи:\s*/i,"")),h("td",{},m.node||"—"),
+        h("td",{},m.policy?(m.bound_node||m.bound_tag)+(m.policy==="manual"?" · вручную":" · с резервом"):"Автоматически"))))),
+    h("div",{class:"row",style:"margin-top:10px"},mode,policy,node,quick("Сохранить",()=>{
+      if (policy.value&&(!node.value||node.selectedOptions[0].disabled)) return toast("Выберите доступный узел",true);
+      if(channel){channel.bindings[mode.value]={policy:policy.value,node:policy.value?node.value:""};previewChannels.persist();render();return;}
+      act("/api/pin",{mode:mode.value,policy:policy.value,node:policy.value?node.value:""});
+    })),
+    h("div",{class:"hint"},"При закреплении балансировщик использует резервный выход во время сбоя и возвращается после восстановления. В ручном режиме используется только выбранный выход."));
+}
+function modeChips(n){ return (n.modes||[]).map(m=>h("span",{class:"mchip"},({speed:"скорость",ping:"пинг",spread:"трафик",stable:"стабильный IP",u:"польз.","u-speed":"польз.: скорость","u-ping":"польз.: пинг"})[m]||m)); }
+// nodeTable: the table of nodes of a pool (filter: function of a node); used by the tab of the admins and by the tab of the users' channel
+function nodeTable(rows,opts){
+  opts=opts||{};
+  const th=(k,t)=>h("th",{onclick:()=>{ if(sortKey===k) sortDir=-sortDir; else {sortKey=k;sortDir=-1;} render(); }},t+(sortKey===k?(sortDir<0?" ↓":" ↑"):""));
+  rows=rows.slice().sort((a,b)=>{ const x=a[sortKey],y=b[sortKey]; return (x>y?1:x<y?-1:0)*sortDir; });
+  return h("div",{class:"card tw"},h("table",{},
+    h("tr",{},th("name","Название"),th("exit_country","Выход"),th("score","Оценка"),th("latency_ms","Задержка"),th("speed_kbps","Скорость"),h("th",{},"Сервисы"),th("check_at","Проверен"),th("allowed","Статус")),
+    rows.map(n=>{ const [t,c]=nodeStatus(n); return h("tr",{},
+      h("td",{},h("div",{},n.name,modeChips(n),opts.pools?poolChip(n):null),h("div",{class:"muted mono"},n.server+" · "+n.type+" · "+n.tag)),
+      h("td",{},(n.exit_country||"?"),h("div",{class:"muted mono"},n.exit_ip||"")),
+      h("td",{},n.score>0?n.score.toFixed(1):"0"),
+      h("td",{},n.latency_ms?Math.round(n.latency_ms)+" мс":"—"),
+      h("td",{},speedCell(n)),
+      h("td",{},svcCell(n)),
+      h("td",{class:"muted"},n.check_at?fmtAgo(n.check_at):"—"),
+      h("td",{},h("span",{class:c,title:n.exclusion||""},t))); }),
+    rows.length?null:h("tr",{},h("td",{colspan:8,class:"hint"},"узлов нет"))));
+}
+VIEWS.nodes=function(){
+  const showRules=TAB==="pool-rules";
+  const s=DATA.snapshot; let rows=(s.nodes||[]).slice();
+  const q=nodeFilter.toLowerCase();
+  rows=rows.filter(n=>!q||(n.name+" "+n.server+" "+(n.exit_country||"")).toLowerCase().includes(q));
+  if (nodeState==="allowed") rows=rows.filter(n=>n.allowed&&n.score>0);
+  if (nodeState==="excluded") rows=rows.filter(n=>!n.allowed);
+  if (nodeState==="dead") rows=rows.filter(n=>n.score<=0);
+  if(nodePool!=="all") rows=rows.filter(n=>channelList().some(c=>c.id===nodePool&&effectiveTags(c).has(n.tag)));
+  const exclusions=h("textarea",{"aria-label":"Правила исключения",placeholder:"name:лимит\nserver:limited.example.com\ntag:n-1234567890"},(SET?.values?.node_exclusions||[]).join("\n"));
+  return h("div",{},
+
+    showRules?h("div",{class:"card"},h("h2",{},"Исключения из пула"),
+      h("div",{class:"hint"},"Одно правило на строку. name: и server: ищут фрагмент названия или адреса без учёта регистра. tag: исключает узел по точному тегу из таблицы. Правила действуют на все каналы и их проверки."),
+      exclusions,quick("Сохранить правила",async()=>{
+        await save({node_exclusions:lines(exclusions.value)});
+        setTimeout(load,1000);
+      })):null,
+    showRules?null:h("div",{class:"row",style:"margin-bottom:12px"},
+      h("input",{class:"grow",id:"nodeq",placeholder:"поиск по названию, адресу, стране",value:nodeFilter,oninput:e=>{nodeFilter=e.target.value; render(); const i=$("#nodeq"); i.focus(); i.setSelectionRange(99,99);}}),
+      h("select",{style:"width:auto",onchange:e=>{nodeState=e.target.value;render();}},
+        [["all","все"],["allowed","допущены и живы"],["excluded","исключены"],["dead","не работают"]].map(([v,t])=>h("option",{value:v,selected:v===nodeState},t))),
+      h("select",{style:"width:auto",onchange:e=>{nodePool=e.target.value;render();}},
+        [["all","все каналы"],...channelPairs()].map(([v,t])=>h("option",{value:v,selected:v===nodePool},t))),
+      h("span",{class:"muted"},rows.length+" из "+(s.nodes||[]).length)),
+    showRules?null:nodeTable(rows,{pools:true}));
+};
+
+// ---------------------------------------------------------------- users: one tab for everything about the people
+const USUB=[["people","Люди"],["plans","Тарифы"],["payments","Платежи"],["promos","Промокоды"],["ref","Рефералы"],["bot","Бот и оплата"]];
+const UF={q:"",ch:"all",st:"all",sort:"id"};
+let UVIEW="sum", UST=null, UNEW=null, NEWPW=null;
+const accOf=u=>ACCS.find(a=>a.user===u.name);
+const fmtMoneyC=c=>{ const v=(c||0)/100; return Number.isInteger(v)?String(v):v.toFixed(2); };
+const fmtDate=ts=>ts?new Date(ts*1000).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"}):"—";
+const isNarrow=()=>window.matchMedia("(max-width:1180px)").matches;
+
+async function loadUsersData(){
+  [USERS,CAT,PLANS,ACCS,PAYS,SET,PROMOS]=await Promise.all([api("GET","/api/users"),api("GET","/api/catalog"),api("GET","/api/plans"),api("GET","/api/accounts").catch(()=>[]),api("GET","/api/payments").catch(()=>[]),api("GET","/api/settings"),api("GET","/api/promos").then(r=>r.promos).catch(()=>[])]);
+  if(USEL&&!USERS.some(u=>u.name===USEL)) USEL=null;
+  if(USEL&&UVIEW==="stats") await loadUST();
+}
+async function loadUST(){ try{ UST=await api("GET","/api/users/"+encodeURIComponent(USEL)+"/stats"); }catch(e){ UST=null; } }
+async function refreshUsers(msg){
+  try{ [USERS,ACCS,PAYS]=await Promise.all([api("GET","/api/users"),api("GET","/api/accounts").catch(()=>[]),api("GET","/api/payments").catch(()=>[])]); if(msg) toast(msg); if(USEL&&!USERS.some(u=>u.name===USEL)) USEL=null; if(USEL&&UVIEW==="stats") await loadUST(); setHash(); render(); }catch(e){ toast(e.message,true); }
+}
+async function uCall(method,path,body,msg){ try{ const r=await api(method,path,body); await refreshUsers(msg); return r; }catch(e){ toast(e.message,true); } }
+const uPost=(u,op,body,msg)=>uCall("POST","/api/users/"+encodeURIComponent(u.name)+"/"+op,body,msg);
+
+VIEWS.users=function(){
+  const sub=SUB.users||"people";
+  const pend=PAYS.filter(p=>p.status==="pending").length;
+  return h("div",{},
+    ({people:uPeople,plans:uPlans,payments:uPayments,promos:uPromos,ref:uRef,bot:uBot})[sub]());
+};
+
+// ---- list of people and the card of one of them next to it
+function filteredUsers(){
+  const q=UF.q.trim().toLowerCase();
+  let rows=USERS.filter(u=>{
+    const a=accOf(u);
+    if(q&&!(String(u.id)+" "+u.nick+" "+u.name+" "+(a?(a.username||a.email):"")).toLowerCase().includes(q)) return false;
+    if(UF.ch!=="all"&&u.channel!==UF.ch) return false;
+    if(UF.st!=="all"){ const k=userState(u)[2]; if(UF.st==="active"?!(k==="active"||k==="soon"):k!==UF.st) return false; }
+    return true; });
+  const key={id:(a,b)=>a.id-b.id,nick:(a,b)=>a.nick.localeCompare(b.nick),expires:(a,b)=>(a.expires||9e12)-(b.expires||9e12),traffic:(a,b)=>b.traffic_30-a.traffic_30,seen:(a,b)=>(b.last_seen||0)-(a.last_seen||0)}[UF.sort];
+  return rows.sort(key);
+}
+function uPeople(){
+  const cur=USERS.find(u=>u.name===USEL);
+  const rows=filteredUsers();
+  const sel=(k,opts)=>h("select",{style:"width:auto;flex:1",onchange:e=>{UF[k]=e.target.value;render();}},opts.map(([v,t])=>h("option",{value:v,selected:v===UF[k]},t)));
+  const list=h("div",{class:"list"},
+    h("div",{class:"tools"},
+      h("div",{class:"row"},h("input",{class:"grow",id:"uq",placeholder:"поиск: номер, ник, имя, почта",value:UF.q,oninput:e=>{UF.q=e.target.value;render();const i=$("#uq");i.focus();i.setSelectionRange(99,99);}}),
+        h("button",{class:"b",onclick:()=>{ UNEW={kind:"vpn"}; USEL=null; setHash(); render(); }},"+ Новый")),
+      h("div",{class:"row"},sel("ch",[["all","все каналы"],...channelPairs()]),
+        sel("st",[["all","любой статус"],["active","активные"],["soon","скоро кончится"],["expired","срок вышел"],["blocked","заблокированы"],["off","отключены"]]),
+        sel("sort",[["id","по номеру"],["nick","по нику"],["expires","по сроку"],["traffic","по трафику"],["seen","по активности"]])),
+      h("div",{class:"muted",style:"font-size:12px"},rows.length+" из "+USERS.length)),
+    h("div",{class:"listbody"},rows.map(uRow),rows.length?null:h("div",{class:"empty"},"Никого не найдено")));
+  let right;
+  if(UNEW) right=uNewForm();
+  else if(cur) right=uDetail(cur);
+  else right=h("div",{class:"detail"},h("div",{class:"empty"},"Выберите человека слева или создайте нового. Карточка откроется здесь; в узком окне — на отдельном экране."));
+  return h("div",{class:"split"+((cur||UNEW)?" hasdet":"")},list,right);
+}
+function uRow(u){
+  const a=accOf(u), st=userState(u);
+  return h("div",{class:"urow ch-"+u.channel+(u.name===USEL?" sel":""),onclick:()=>selUser(u.name)},
+    h("div",{},h("b",{},"№"+u.id+" "+u.nick),h("span",{class:"tag"},channelName(u.channel)),h("span",{class:"muted"}," · "+(a?(a.username||a.email):u.name))),
+    h("div",{class:st[1],style:"text-align:right"},st[0]),
+    h("div",{class:"l2"},h("span",{},u.expires?"до "+fmtDay(u.expires):"без срока"),h("span",{},"30 дн.: "+fmtBytes(u.traffic_30)),u.last_seen?h("span",{},"был "+fmtAgo(u.last_seen)):h("span",{},"не был"),a?h("span",{},"баланс "+fmtMoneyC(a.balance_cents)):null));
+}
+function selUser(name){ USEL=name; UVIEW="sum"; UST=null; UNEW=null; NEWPW=null; setHash(true); render(); window.scrollTo(0,0); }
+function closeUser(){ USEL=null; UNEW=null; UST=null; setHash(true); render(); }
+
+function uTabs(u,a){
+  const items=[["sum","Сводка"],["access","Доступ"],["stats","Статистика"],a?["account","Аккаунт"]:null,["links","Ссылки подписки"]].filter(Boolean);
+  return h("div",{class:"sub"},items.map(([id,t])=>h("button",{class:id===UVIEW?"on":"",onclick:async()=>{ UVIEW=id; if(id==="stats"){ UST=null; render(); await loadUST(); } render(); }},t)));
+}
+function uDetail(u){
+  const a=accOf(u), st=userState(u);
+  const body=({sum:dSum,access:dAccess,stats:dStats,account:dAccount,links:dLinks})[UVIEW](u,a);
+  return h("div",{class:"detail"},
+    h("div",{class:"dh"},
+      h("div",{class:"row"},h("button",{class:"b s back",onclick:closeUser},"← К списку"),
+        h("h2",{style:"flex:1"},"№"+u.id+" "+u.nick,h("span",{class:"tag"},channelName(u.channel))),
+        h("span",{class:"pill "+st[1]},st[0]),
+        h("button",{class:"b s",title:"открыть этого человека в отдельной вкладке браузера",onclick:()=>window.open(location.pathname+"#users/people/"+encodeURIComponent(u.name),"_blank")},"↗ вкладка"),
+        h("button",{class:"b s",title:"закрыть карточку",onclick:closeUser},"✕")),
+      h("div",{class:"muted",style:"margin:4px 0 0"},"имя: "+u.name+(a?" · логин: "+(a.username||a.email):" · создан в панели, на сайт не заходит")),
+      uTabs(u,a)),
+    h("div",{class:"db"},body));
+}
+
+// inline forms (no prompt windows)
+function expiryForm(label,onApply){
+  const mode=h("select",{style:"width:auto"},[["add","прибавить дней"],["until","до даты"],["none","без срока"]].map(([v,t])=>h("option",{value:v},t)));
+  const val=h("input",{value:"30",style:"width:110px",placeholder:"30 или 2027-01-31"});
+  mode.onchange=()=>{ val.disabled=mode.value==="none"; val.value=mode.value==="add"?"30":mode.value==="until"?"":"" ; val.type=mode.value==="until"?"date":"text"; };
+  const apply=()=>{
+    if(mode.value==="none") return onApply({unlimited:true});
+    if(mode.value==="until"){ if(!/^\d{4}-\d{2}-\d{2}$/.test(val.value)) return toast("Выберите дату",true); return onApply({until:val.value}); }
+    const n=parseInt(val.value,10); if(Number.isNaN(n)||n===0) return toast("Нужно число дней (можно отрицательное)",true); onApply({extend_days:n});
+  };
+  return h("div",{},h("div",{class:"k"},label),h("div",{class:"row"},mode,val,h("button",{class:"b",onclick:apply},"Применить"),
+    [7,30,90,365].map(d=>h("button",{class:"b s",onclick:()=>onApply({extend_days:d})},"+"+d+" дн."))));
+}
+function blockForm(u){
+  const kind=h("select",{style:"width:auto"},[["unpaid","неуплата"],["ban","бан"],["other","другое"]].map(([v,t])=>h("option",{value:v},t)));
+  const why=h("input",{class:"grow",placeholder:"пояснение, которое увидит человек в кабинете (можно пусто)"});
+  return h("div",{class:"row"},kind,why,h("button",{class:"b d",onclick:()=>uPost(u,"block",{kind:kind.value,reason:why.value},"Заблокирован. Его ключ исчезнет с серверов в течение 30 секунд, остальные работают как раньше")},"Заблокировать"));
+}
+
+function dSum(u,a){
+  const planName=(PLANS.find(p=>p.id===u.plan_id)||{}).name;
+  const nick=h("input",{value:u.nick,maxlength:32,style:"max-width:260px"});
+  const chSel=h("select",{style:"width:auto",onchange:e=>uPost(u,"channel",{channel:e.target.value},"Канал изменён: человек получит ссылки другого балансировщика, подписку надо обновить")},
+    channelPairs().map(([v,t])=>h("option",{value:v,selected:v===u.channel},t)));
+  const st=userState(u);
+  return h("div",{},
+    h("div",{class:"grid"},
+      card("Статус",st[0],st[1]),
+      card("Действует до",u.expires?fmtDate(u.expires):"без срока"),
+      card("Трафик 30 дней",fmtBytes(u.traffic_30)),card("Трафик всего",fmtBytes(u.traffic_all)),
+      card("Последний раз на сервере",u.last_seen?fmtAgo(u.last_seen):"не был"),
+      card("Подписку скачивал",u.sub_fetches?u.sub_fetches+" раз, "+fmtAgo(u.sub_fetched):"ни разу"),
+      card("Тариф",planName||"—"),card("Подписки",subSource(u))),
+    u.block_kind?h("div",{class:"box"},h("b",{class:"bad"},"Заблокирован: "+({unpaid:"неуплата",ban:"бан",other:"другое"}[u.block_kind]||u.block_kind)),u.block_reason?h("div",{class:"muted"},u.block_reason):null,
+      h("div",{class:"act"},h("button",{class:"b",onclick:()=>uPost(u,"unblock",undefined,"Разблокирован")},"Разблокировать"))):null,
+    h("div",{class:"sec"},h("h3",{},"Срок доступа")),
+    expiryForm("Изменить срок",e=>(a?uCall("POST","/api/accounts/"+a.id+"/expiry",e,"Срок изменён"):uPost(u,"expiry",e,"Срок изменён"))),
+    h("div",{class:"sec"},h("h3",{},"Ник и канал")),
+    h("div",{class:"row"},nick,h("button",{class:"b s",onclick:()=>uPost(u,"nick",{nick:nick.value},"Ник изменён")},"Сменить ник"),h("span",{class:"muted"},"имя «"+u.name+"» и номер №"+u.id+" не меняются")),
+    h("div",{class:"row",style:"margin-top:8px"},h("span",{class:"muted"},"Канал балансировщика:"),chSel),
+    h("div",{class:"sec"},h("h3",{},"Доступ")),
+    h("div",{class:"act"},
+      u.block_kind?null:h("details",{class:"box",style:"width:100%"},h("summary",{},"Заблокировать (забанить)"),blockForm(u)),
+      h("button",{class:"b "+(u.enabled?"d":"s"),onclick:()=>uPost(u,u.enabled?"disable":"enable",undefined,u.enabled?"Отключён":"Включён")},u.enabled?"Отключить":"Включить"),
+      h("button",{class:"b d",onclick:()=>{ if(!confirm("Удалить «"+u.nick+"» навсегда?\nСсылки перестанут работать, статистика и"+(a?" аккаунт на сайте со всеми платежами":" ключ")+" будут стёрты. Отключить без удаления можно кнопкой «Отключить».")) return;
+        a?uCall("POST","/api/accounts/"+a.id+"/delete",undefined,"Удалён"):uCall("DELETE","/api/users/"+encodeURIComponent(u.name),undefined,"Удалён"); }},"Удалить навсегда")),
+    h("div",{class:"hint"},"Отключение, блокировка, окончание срока и удаление действуют только на этого человека: общие серверы канала продолжают работать для остальных. Ключ человека убирается с серверов в течение 30 секунд."));
+}
+function dAccess(u){
+  const sp=subsPicker(u.own_subs==null?null:u.own_subs,{inheritLabel:"как по тарифу или по умолчанию (сейчас: "+subSource(u)+")",fallback:u.sub_keys});
+  const pl=h("select",{style:"width:auto"},h("option",{value:0},"— без тарифа —"),PLANS.map(p=>h("option",{value:p.id,selected:p.id===u.plan_id},p.name)));
+  return h("div",{},
+    h("h3",{style:"margin-top:0"},"Какие подписки он получает"),
+    h("div",{class:"hint"},"Подписка — набор групп серверов. Если личный список не задан, берётся список тарифа, а если и его нет — список по умолчанию (вкладка «Тарифы»)."),
+    sp.el,
+    h("div",{class:"row"},h("button",{class:"b",onclick:()=>uPost(u,"subs",{subs:sp.get()},"Подписки сохранены, шлюз обновится в течение 30 секунд")},"Сохранить список")),
+    h("div",{class:"sec"},h("h3",{},"Тариф")),
+    h("div",{class:"row"},pl,h("button",{class:"b s",onclick:()=>uPost(u,"plan",{plan_id:parseInt(pl.value,10)},"Тариф назначен")},"Назначить"),h("span",{class:"muted"},"из тарифа берутся подписки, если нет личного списка")),
+    h("div",{class:"hint",style:"margin-top:10px"},"Сейчас доступно: "+((u.sub_keys||[]).map(k=>(CAT&&CAT.subs.find(x=>x.key===k)||{title:k}).title).join(" · ")||"ничего")));
+}
+function dStats(u){
+  const s=UST;
+  if(!s||s.name!==u.name) return h("div",{class:"hint"},"загрузка…");
+  const tot=x=>fmtBytes(x);
+  const g=h("div",{class:"grid"},
+    card("Сейчас",s.online?"онлайн, "+s.sessions.length+" подкл.":"не в сети",s.online?"ok":"muted"),
+    card("Скорость сейчас","↓ "+fmtBits(s.speed_down)+" ↑ "+fmtBits(s.speed_up)),
+    card("Сегодня",tot(s.today)),card("7 дней",tot(s.last7)),card("30 дней",tot(s.last30)),
+    card("Всего","↓ "+tot(s.all_down)+" ↑ "+tot(s.all_up)),card("Подключений за всё время",String(s.all_conns)),
+    card("Последняя активность",s.last_seen?fmtAgo(s.last_seen)+(s.last_ip?" · "+s.last_ip:""):"никогда"),
+    card("Самый активный час (UTC)",s.busiest_hour>=0?String(s.busiest_hour).padStart(2,"0")+":00":"—"),
+    card("Скачиваний подписки",s.sub_fetches+(s.sub_fetched?" · последнее "+fmtAgo(s.sub_fetched):"")),
+    card("Ошибки подключений",s.errors?String(s.errors):"нет",s.errors?"warn":""));
+  const ses=(s.sessions&&s.sessions.length)?h("div",{class:"card tw"},h("h2",{},"Открытые подключения"),h("table",{},h("tr",{},["Адрес","Давно","Режим","↑","↓"].map(t=>h("th",{},t))),
+    s.sessions.map(x=>h("tr",{},h("td",{class:"mono"},x.ip),h("td",{},fmtDur((Date.now()-Date.parse(x.since))/1000)),h("td",{},modeName(x.mode)),h("td",{},fmtBytes(x.up)),h("td",{},fmtBytes(x.down)))))):null;
+  const err=s.last_error?h("div",{class:"card"},h("div",{class:"k"},"Последняя ошибка"),h("div",{class:"mono bad"},s.last_error)):null;
+  const bysrv=(s.servers&&s.servers.length>1)?h("div",{class:"card tw"},h("h2",{},"По серверам"),h("table",{},h("tr",{},["Сервер","↓","↑"].map(x=>h("th",{},x))),
+    s.servers.map(x=>h("tr",{},h("td",{},x.name),h("td",{},fmtBytes(x.down)),h("td",{},fmtBytes(x.up)))))):null;
+  return h("div",{},g,bysrv,
+    bars("Трафик по дням (30 дней, UTC)",s.days,{every:5,tick:p=>p.day.slice(5),label:p=>p.day}),
+    bars("Трафик по часам (48 часов)",s.hours,{every:6,tick:p=>fmtT(p.t),label:p=>fmtT(p.t,true)}),ses,err,
+    h("div",{class:"row"},userDiagnostics(u.name),h("button",{class:"b s",onclick:async()=>{ await loadUST(); render(); }},"Обновить")));
+}
+function dLinks(u){
+  return h("div",{},
+    u.subscription?h("div",{},h("h3",{style:"margin-top:0"},"Подписка"),personalLinkRow({title:"Личная подписка",link:u.subscription}),
+      (u.subs||[]).map(personalLinkRow)):h("div",{class:"hint"},"Подписки выключены: задайте домен и включите сайт или sub_listen."),
+    h("h3",{},"Балансировщики"),(u.modes||[]).map(personalLinkRow),
+    h("div",{class:"hint"},"Балансировщик подключает к лучшему серверу сам. Подписка содержит ссылки на балансировщики и на серверы своих групп."));
+}
+function dAccount(u,a){
+  const note=h("input",{value:a.note||"",class:"grow",maxlength:500,placeholder:"заметка (видите только вы)"});
+  const dl=h("input",{type:"number",step:"0.01",placeholder:"сумма ± (100 или -50)",style:"width:170px"}), bn=h("input",{placeholder:"пояснение",class:"grow"});
+  const myPays=PAYS.filter(p=>p.username===a.username);
+  return h("div",{},
+    h("div",{class:"grid"},card("Логин",a.username||a.email),a.email?card("Почта",a.email):null,card("Google",a.google?"привязан":"нет",a.google?"ok":"muted"),card("Создан",fmtDate(a.created)),card("Последний вход",a.last_login?fmtAgo(a.last_login):"не входил"),card("Баланс",fmtMoneyC(a.balance_cents)),card("Telegram",a.telegram?"привязан":"нет",a.telegram?"ok":"muted")),
+    a.blocked?h("div",{class:"box"},h("b",{class:"bad"},"Аккаунт на сайте заблокирован"),h("div",{class:"act"},h("button",{class:"b",onclick:()=>uCall("POST","/api/accounts/"+a.id+"/unblock",undefined,"Разблокирован")},"Разблокировать аккаунт"))):null,
+    h("div",{class:"sec"},h("h3",{},"Заметка")),
+    h("div",{class:"row"},note,h("button",{class:"b s",onclick:()=>uCall("POST","/api/accounts/"+a.id+"/note",{note:note.value},"Заметка сохранена")},"Сохранить")),
+    h("div",{class:"sec"},h("h3",{},"Баланс")),
+    h("div",{class:"row"},dl,bn,h("button",{class:"b",onclick:()=>{ const v=Math.round(parseFloat(dl.value||"0")*100); if(!v) return toast("Введите сумму",true); uCall("POST","/api/accounts/"+a.id+"/balance",{delta_cents:v,note:bn.value},"Баланс изменён"); }},"Изменить")),
+    h("div",{class:"hint"},"Положительная сумма пополняет, отрицательная списывает. Запись попадает в историю баланса, которую видит человек."),
+    h("div",{class:"sec"},h("h3",{},"Пароль")),
+    NEWPW?h("div",{class:"box"},"Новый пароль для "+(NEWPW.username||NEWPW.email)+": ",h("b",{class:"mono"},NEWPW.password)," (показывается один раз) ",copyBtn(NEWPW.password)):null,
+    h("div",{class:"act"},h("button",{class:"b s",onclick:async()=>{ if(!confirm("Сбросить пароль для "+(a.username||a.email)+"? Человек выйдет со всех устройств.")) return; try{ NEWPW=await api("POST","/api/accounts/"+a.id+"/reset-password"); render(); }catch(e){ toast(e.message,true); } }},"Сбросить пароль"),
+      a.blocked?null:h("button",{class:"b d",onclick:()=>uCall("POST","/api/accounts/"+a.id+"/block",undefined,"Аккаунт заблокирован, ключ отключён")},"Заблокировать аккаунт")),
+    h("div",{class:"sec"},h("h3",{},"Платежи")),
+    myPays.length?h("div",{class:"tw"},h("table",{},h("tr",{},["№","Дата","Тариф","Сумма","Статус",""].map(t=>h("th",{},t))),myPays.map(payRow(false)))):h("div",{class:"hint"},"Платежей нет."));
+}
+function payRow(withAcc){
+  return p=>h("tr",{},h("td",{},p.id),h("td",{class:"muted"},fmtDate(Date.parse(p.created)/1000)),withAcc?h("td",{},p.username):null,
+    h("td",{},(p.plan_name||"пополнение")+(p.days?" ("+p.days+" дн.)":"")),h("td",{},(p.amount_cents/100)+" "+p.currency),
+    h("td",{},h("span",{class:p.status==="paid"?"ok":p.status==="pending"?"warn":"muted"},{paid:"оплачен",pending:"ждёт",canceled:"отменён"}[p.status]||p.status)),
+    h("td",{},p.status==="pending"?h("div",{class:"row"},h("button",{class:"b",onclick:()=>uCall("POST","/api/payments/"+p.id+"/confirm",undefined,"Оплата подтверждена, срок продлён")},"Подтвердить"),
+      h("button",{class:"b s",onclick:()=>uCall("POST","/api/payments/"+p.id+"/cancel",undefined,"Отменено")},"Отменить")):null));
+}
+
+function uNewForm(){
+  const kind=UNEW.kind;
+  const name=h("input",{placeholder:"имя (латиница, цифры), например petr",maxlength:64});
+  const email=h("input",{placeholder:"логин: a-z, 0-9, _ (3-24)",maxlength:24}), pw=h("input",{placeholder:"пароль (пусто = сгенерировать)"}), days=h("input",{type:"number",value:(SET&&SET.values.site_trial_days)||30,min:0,style:"width:100px"});
+  const ch=h("select",{style:"width:auto"},channelPairs().map(([v,t])=>h("option",{value:v,selected:v===previewChannels.state.defaultId},t)));
+  const create=async()=>{
+    try{
+      if(kind==="vpn"){
+        const nm=name.value.trim(); await api("POST","/api/users",{name:nm});
+        await api("POST","/api/users/"+encodeURIComponent(nm)+"/channel",{channel:ch.value});
+        UNEW=null; USEL=nm; UVIEW="sum"; await refreshUsers("Создан. Ключ появится на серверах в течение 30 секунд"); return;
+      }
+      const r=await api("POST","/api/accounts",{username:email.value.trim(),password:pw.value,days:parseInt(days.value||"0",10)});
+      NEWPW=r; UNEW=null; USEL=r.user||r.username; UVIEW="account"; await refreshUsers("Аккаунт создан");
+    }catch(e){ toast(e.message,true); }
+  };
+  return h("div",{class:"detail"},h("div",{class:"dh"},h("div",{class:"row"},h("button",{class:"b s back",onclick:closeUser},"← К списку"),h("h2",{style:"flex:1"},"Новый пользователь"),h("button",{class:"b s",onclick:closeUser},"✕")),
+    h("div",{class:"sub"},[["vpn","Только VPN-ключ"],["acc","Аккаунт на сайте"]].map(([id,t])=>h("button",{class:id===kind?"on":"",onclick:()=>{ UNEW={kind:id}; render(); }},t)))),
+    h("div",{class:"db"},
+      kind==="vpn"?h("div",{},h("div",{class:"hint"},"Человек без входа на сайт: вы выдаёте ему ссылку на подписку сами. Срок по умолчанию задаётся во вкладке «Тарифы»."),
+        h("div",{class:"fld"},h("div",{class:"k"},"Имя"),name),h("div",{class:"fld"},h("div",{class:"k"},"Канал балансировщика"),ch))
+      :h("div",{},h("div",{class:"hint"},"Человек входит на сайт по логину и паролю (или через Telegram и Google), там видит подписку, срок, баланс, может платить. Сразу получает VPN-ключ."),
+        h("div",{class:"fld"},h("div",{class:"k"},"Логин"),email),h("div",{class:"fld"},h("div",{class:"k"},"Пароль"),pw),h("div",{class:"fld"},h("div",{class:"k"},"Дней доступа (0 — без срока)"),days)),
+      h("p",{},h("button",{class:"b",onclick:create},"Создать"))));
+}
+
+// ---- tariffs, default access
+function uPlans(){
+  const planRow=p=>{
+    const n=h("input",{value:p.name,style:"width:150px"}), d=h("input",{type:"number",value:p.days,style:"width:80px",min:1}), pr=h("input",{type:"number",step:"0.01",min:0,value:(p.price_cents/100),style:"width:90px"}),
+      cu=h("input",{value:p.currency,style:"width:60px"}), en=h("input",{type:"checkbox",checked:p.enabled}), so=h("input",{type:"number",value:p.sort,style:"width:60px"});
+    const sp=subsPicker(p.subs==null?null:p.subs,{inheritLabel:"как по умолчанию"});
+    const body=()=>({name:n.value,days:parseInt(d.value,10),price_cents:Math.round(parseFloat(pr.value||"0")*100),currency:cu.value,enabled:en.checked,sort:parseInt(so.value||"0",10),subs:sp.get()});
+    return h("tr",{},h("td",{},n),h("td",{},d),h("td",{},h("div",{class:"row"},pr,cu)),h("td",{},so),h("td",{},en),
+      h("td",{},h("details",{},h("summary",{class:"muted"},p.subs==null?"по умолчанию":p.subs.length+" подп."),sp.el)),h("td",{},h("div",{class:"row"},
+      h("button",{class:"b s",onclick:()=>siteAct(p.id?"PUT":"POST",p.id?"/api/plans/"+p.id:"/api/plans",body(),"Тариф сохранён")},p.id?"Сохранить":"Добавить"),
+      p.id?h("button",{class:"b d",onclick:()=>{ if(confirm("Удалить тариф «"+p.name+"»? Старые платежи останутся.")) siteAct("DELETE","/api/plans/"+p.id,undefined,"Удалено"); }},"Удалить"):null)));
+  };
+  const bk=subsPicker([],{}), bm=h("select",{style:"width:auto"},h("option",{value:"set"},"заменить список у всех тарифов на выбранный"),h("option",{value:"add"},"добавить выбранное всем тарифам"),h("option",{value:"remove"},"убрать выбранное у всех тарифов")), br=h("input",{type:"checkbox"});
+  const dp=subsPicker(CAT.default_subs,{}), dd=h("input",{type:"number",min:0,max:3660,value:CAT.default_days,style:"width:90px"});
+  return h("div",{},
+    h("div",{class:"card tw"},h("h2",{},"Тарифы"),h("table",{},h("tr",{},["Название","Дней","Цена","Порядок","Включён","Подписки тарифа",""].map(t=>h("th",{},t))),
+      PLANS.map(planRow),planRow({id:0,name:"",days:30,price_cents:0,currency:"RUB",enabled:true,sort:PLANS.length,subs:null})),
+      h("div",{class:"hint"},"У тарифа свой набор подписок (групп серверов). Он включается после оплаты этого тарифа; личный список человека важнее. Группы создаются во вкладке «Серверы».")),
+    h("div",{class:"card"},h("h2",{},"Параметры по умолчанию"),
+      h("div",{class:"k"},"Какие подписки доступны, если у человека и его тарифа нет своего списка"),dp.el,
+      h("div",{class:"row"},h("span",{class:"muted"},"Срок доступа для созданных в панели, дней (0 = без срока):"),dd),
+      h("div",{class:"hint"},"Группы по умолчанию выдаются пользователям без персонального назначения. Человек без доступа к основному серверу не получает ключ балансировщика, у него остаются только его группы. Новым людям с сайта срок задаёт настройка «бесплатных дней» во вкладке «Сайт»."),
+      h("p",{},h("button",{class:"b",onclick:async()=>{ await save({user_default_subs:dp.get(),user_default_days:parseInt(dd.value||"0",10)}); CAT=await api("GET","/api/catalog"); render(); }},"Сохранить"))),
+    h("div",{class:"card"},h("h2",{},"Все тарифы сразу"),
+      h("div",{class:"hint"},"Меняет группы (подписки) у всех тарифов одним действием."),bk.el,
+      h("div",{class:"row",style:"margin-top:8px"},bm),
+      h("div",{class:"row",style:"margin-top:8px"},br,h("label",{},"также сбросить личные списки людей, чтобы все получали подписки по своему тарифу")),
+      h("p",{},h("button",{class:"b",onclick:async()=>{ const keys=bk.get(); if(!keys.length){ toast("выберите хотя бы одну подписку",true); return; } if(!confirm("Применить ко всем тарифам"+(br.checked?" и сбросить личные списки":"")+"?")) return;
+        try{ const r=await api("POST","/api/plans/bulk-subs",{mode:bm.value,subs:keys,reset_users:br.checked}); PLANS=r.plans; toast("Изменено тарифов: "+r.changed_plans+(br.checked?", сброшено личных списков: "+r.reset_users:"")+". Шлюз обновится в течение 30 секунд"); render(); }catch(e){ toast(e.message,true); } }},"Применить"))));
+}
+async function siteAct(method,path,body,msg){ try{ const r=await api(method,path,body); if(msg) toast(msg); await load(); return r; }catch(e){ toast(e.message,true); } }
+
+function uPayments(){
+  const pend=PAYS.filter(p=>p.status==="pending");
+  return h("div",{},
+    h("div",{class:"card tw"},h("h2",{},"Платежи"+(pend.length?" · ждут подтверждения: "+pend.length:"")),
+      PAYS.length?h("table",{},h("tr",{},["№","Дата","Аккаунт","Тариф","Сумма","Статус",""].map(t=>h("th",{},t))),PAYS.map(payRow(true))):h("div",{class:"hint"},"Платежей пока нет.")),
+    h("div",{class:"hint"},"Оплата сейчас заглушка: режим выбирается во вкладке «Бот и оплата». При режиме «заявка» человек оставляет заявку, а вы подтверждаете её здесь, после чего срок продлевается (и выдаётся награда пригласившему, если она настроена)."));
+}
+
+function uPromos(){
+  const pcode=h("input",{placeholder:"КОД",style:"width:140px"}), pkind=h("select",{style:"width:auto"},[["percent","скидка, %"],["days","дни доступа"],["balance","деньги на баланс"]].map(([v,t])=>h("option",{value:v},t)));
+  const pval=h("input",{type:"number",min:1,placeholder:"значение",style:"width:110px"}), pmax=h("input",{type:"number",min:0,placeholder:"лимит (0 = без)",style:"width:130px"}), pnote=h("input",{placeholder:"заметка",class:"grow"});
+  const addPromo=async()=>{ try{ let v=parseFloat(pval.value||"0"); if(pkind.value==="balance") v=Math.round(v*100); const r=await api("POST","/api/promos",{code:pcode.value,kind:pkind.value,value:Math.round(v),max_uses:parseInt(pmax.value||"0",10),enabled:true,note:pnote.value}); PROMOS=r.promos; toast("Промокод сохранён"); render(); }catch(e){ toast(e.message,true); } };
+  const kindName={percent:"скидка",days:"дни",balance:"на баланс"};
+  const valText=p=>p.kind==="percent"?p.value+"%":p.kind==="days"?p.value+" дн.":fmtMoneyC(p.value);
+  const rows=(PROMOS||[]).map(p=>h("tr",{},h("td",{class:"mono"},p.code),h("td",{},kindName[p.kind]||p.kind),h("td",{},valText(p)),h("td",{},p.used+(p.max_uses?" / "+p.max_uses:"")),
+    h("td",{class:p.enabled?"ok":"muted"},p.enabled?"действует":"выключен"),h("td",{class:"muted"},p.note||""),
+    h("td",{},h("div",{class:"row"},h("button",{class:"b s",onclick:async()=>{ try{ const r=await api("POST","/api/promos",Object.assign({},p,{enabled:!p.enabled})); PROMOS=r.promos; render(); }catch(e){ toast(e.message,true); } }},p.enabled?"Выключить":"Включить"),
+      h("button",{class:"b d",onclick:async()=>{ if(!confirm("Удалить промокод "+p.code+"?")) return; try{ const r=await api("DELETE","/api/promos/"+encodeURIComponent(p.code)); PROMOS=r.promos; render(); }catch(e){ toast(e.message,true); } }},"Удалить")))));
+  return h("div",{},h("div",{class:"card tw"},h("h2",{},"Промокоды"),
+    h("div",{class:"hint"},"Скидка вводится при оплате тарифа, дни и деньги — в кабинете или в боте (/promo КОД). Один код — один раз на аккаунт. Значение «деньги» вводится в валюте сервиса, например 100."),
+    h("table",{},h("tr",{},["Код","Вид","Значение","Использован","Состояние","Заметка",""].map(t=>h("th",{},t))),rows.length?rows:h("tr",{},h("td",{colspan:7,class:"hint"},"промокодов нет"))),
+    h("div",{class:"row",style:"margin-top:10px"},pcode,pkind,pval,pmax,pnote,h("button",{class:"b",onclick:addPromo},"Создать / изменить"))));
+}
+
+function setField(key,label,el,hint){ return h("div",{class:"fld"},h("div",{class:"k"},label+" · "+key),el,hint?h("div",{class:"hint"},hint):null); }
+const numIn=(v,min,max,w)=>h("input",{type:"number",min,max,value:v,style:"width:"+(w||110)+"px"});
+const savePart=(obj,msg)=>async()=>{ try{ await api("PUT","/api/settings",typeof obj==="function"?obj():obj); toast(msg||"Сохранено"); await load(); }catch(e){ toast(e.message,true); } };
+function uRef(){
+  const V=SET.values;
+  const refDays=numIn(V.ref_bonus_days==null?7:V.ref_bonus_days,0,3650), refPct=numIn(V.ref_bonus_percent||0,0,100), refInv=numIn(V.ref_invitee_days||0,0,3650);
+  return h("div",{},h("div",{class:"card"},h("h2",{},"Реферальная программа"),
+    h("div",{class:"hint"},"Награда выдаётся один раз: когда приглашённый впервые оплатил подписку. Ссылку-приглашение человек берёт в кабинете или в боте."),
+    setField("ref_bonus_days","Пригласившему: дней доступа",refDays,"0 — не давать дни"),
+    setField("ref_bonus_percent","Пригласившему: % от первой оплаты на баланс",refPct,"0 — не давать деньги; считается от суммы платежа"),
+    setField("ref_invitee_days","Приглашённому: дней в подарок с первой оплатой",refInv,"0 — не давать"),
+    h("p",{},h("button",{class:"b",onclick:savePart(()=>({ref_bonus_days:parseInt(refDays.value||"0",10),ref_bonus_percent:parseInt(refPct.value||"0",10),ref_invitee_days:parseInt(refInv.value||"0",10)}))},"Сохранить"))),
+    h("div",{class:"card"},h("h2",{},"Как это работает"),
+      h("div",{class:"hint"},"Человек открывает кабинет, берёт ссылку вида /r/КОД и отправляет другу. Друг регистрируется по ссылке, платит первый раз — и награда падает на аккаунт пригласившего (дни и/или деньги на баланс). Деньги на балансе можно тратить на продление. Баланс любого человека можно изменить вручную в его карточке, вкладка «Аккаунт».")));
+}
+function uBot(){
+  const V=SET.values;
+  const hook=h("input",{value:V.pay_webhook_secret||"",placeholder:"секрет (пусто — выключен)"});
+  const tok=h("input",{value:V.bot_token||"",placeholder:"123456:ABC… от @BotFather (пусто — бота нет)"});
+  const botApi=h("input",{value:V.bot_api_url||"",placeholder:"https://proxy.example.org/КЛЮЧ (пусто = https://api.telegram.org)"});
+  const pay=h("select",{style:"width:auto"},[["manual","заявка, подтверждает админ"],["stub_auto","тест: оплачено сразу"],["off","оплата выключена"]].map(([v,t])=>h("option",{value:v,selected:v===V.site_payment},t)));
+  const withBal=(ACCS||[]).filter(a=>a.balance_cents).length, tg=(ACCS||[]).filter(a=>a.telegram).length;
+  return h("div",{},
+    h("div",{class:"grid"},card("Людей с деньгами на балансе",String(withBal)),card("Привязали Telegram",String(tg)),card("Бот",V.bot_token?"включён":"выключен",V.bot_token?"ok":"muted"),card("Оплата",({manual:"заявка",stub_auto:"тест",off:"выключена"})[V.site_payment]||V.site_payment)),
+    h("div",{class:"card"},h("h2",{},"Оплата"),
+      setField("site_payment","Режим",pay,"«Заявка»: человек оставляет заявку, вы подтверждаете её во вкладке «Платежи». «Тест»: оплата проходит сразу без денег, только для проверки. Платёжный сервис будет подключён позже."),
+      setField("pay_webhook_secret","Секрет обратного вызова платёжной системы",hook,"Платёжная система присылает POST на /pay/webhook/{провайдер} с подписью HMAC-SHA256 этим секретом; платёж помечается оплаченным. Пусто — вызов выключен."),
+      h("p",{},h("button",{class:"b",onclick:savePart(()=>({site_payment:pay.value,pay_webhook_secret:hook.value.trim()}))},"Сохранить"))),
+    h("div",{class:"card"},h("h2",{},"Telegram-бот"),
+      h("div",{class:"hint"},"Человек привязывает аккаунт кодом из кабинета и дальше смотрит срок и ссылку подписки, покупает и продлевает, вводит промокод, берёт реферальную ссылку. Команды бота: /status, /sub, /plans, /buy, /promo, /ref."),
+      setField("bot_token","Токен бота",tok,"Создайте бота у @BotFather и вставьте токен. Бот подхватит его в течение 15 секунд."),
+      setField("bot_api_url","Адрес API Telegram",botApi,"Нужен, если сервер не достаёт до Telegram: адрес прокси вместе с ключом, например https://proxy.ytc-srv.org/КЛЮЧ (без слэша на конце). Через него работают и бот, и оповещения с копиями."),
+      h("p",{},h("button",{class:"b",onclick:savePart(()=>({bot_token:tok.value.trim(),bot_api_url:botApi.value.trim()}),"Сохранено. Бот подхватит токен в течение 15 секунд")},"Сохранить"))));
+}
+
+// ---------------------------------------------------------------- the second balancer: the channel of the people of the service
+function maskSrc(s){
+  try{ const u=new URL(s); if(/^https?:$/.test(u.protocol)) return u.protocol+"//"+u.host+"/…"; return u.protocol+"//"+u.host+(u.hash?"  "+decodeURIComponent(u.hash):""); }catch(e){ return s.slice(0,18)+"…"; }
+}
+const isLinkSrc=s=>!/^https?:\/\//i.test(s);
+VIEWS.channel=channelView;
+// ---------------------------------------------------------------- servers: groups, single servers, outside subscriptions, installed servers
+const SSUB=[["groups","Группы"],["links","Серверы по ссылке"],["sources","Внешние подписки"],["net","Установленные серверы"]];
+let BSEL=null, BDRAFT=null, BFILTER="";
+VIEWS.servers=function(){
+  const sub=SUB.servers||"groups";
+  return sGroups();
+};
+function bundleDraft(b){ return {id:b.id||0,name:b.name||"",slug:b.slug||"",enabled:b.enabled!==false,sort:b.sort||0,channelId:b.channelId||"",makeDefault:false,main:!!b.main,nodes:new Set(b.nodes||[]),sources:new Set(b.sources||[]),servers:new Set(b.servers||[]),order:[...(b.order||[])]}; }
+function bundleBody(d){ return {name:d.name,slug:d.slug,enabled:d.enabled,sort:d.sort,channelId:d.channelId,makeDefault:d.makeDefault,main:d.main,nodes:[...d.nodes],sources:[...d.sources],servers:[...d.servers],order:bundleTokens(d)}; }
+const ROUTES={direct:"напрямую",panel:"через сервер с панелью",balancer:"в пул балансировщика"};
+// the items of a category in their order: what the administrator ordered, then the rest in the usual way
+function bundleTokens(d){
+  const all=[]; if(d.main) all.push("main");
+  (CAT.nodes||[]).filter(n=>d.nodes.has(n.id)).forEach(n=>all.push("n:"+n.id));
+  (CAT.sources||[]).filter(x=>d.sources.has(x.id)).forEach(x=>all.push("x:"+x.id));
+  (CAT.servers||[]).filter(v=>d.servers.has(v.id)).forEach(v=>all.push("s:"+v.id));
+  const out=[]; for(const t of d.order||[]) if(all.includes(t)&&!out.includes(t)) out.push(t);
+  for(const t of all) if(!out.includes(t)) out.push(t);
+  return out;
+}
+function whoSees(slug){
+  const key=CAT.bundles.find(b=>b.slug===slug)?.builtin?"balancers":"b:"+slug;
+  return {users:USERS.filter(u=>(u.sub_keys||[]).includes(key)),plans:PLANS.filter(p=>(p.subs||[]).includes(key))};
+}
+function sGroups(){
+  const bs=CAT.bundles||[];
+  const cur=BSEL===0?{id:0}:bs.find(b=>b.id===BSEL);
+  if(cur&&(!BDRAFT||BDRAFT.id!==cur.id)) BDRAFT=bundleDraft(cur);
+  const list=h("div",{class:"list"},
+    h("div",{class:"tools"},h("div",{class:"row"},h("b",{class:"grow"},"Группы серверов"),h("button",{class:"b",onclick:()=>{ BSEL=0; BDRAFT=bundleDraft({sort:bs.length}); render(); }},"+ Новая"))),
+    h("div",{class:"listbody"},
+      bs.map(b=>{ const w=whoSees(b.slug); return h("div",{class:"urow"+(b.id===BSEL?" sel":""),style:"border-left-color:"+(b.enabled?"var(--accent2)":"var(--line)"),onclick:()=>{ BSEL=b.id; BDRAFT=bundleDraft(b); BFILTER=""; render(); window.scrollTo(0,0); }},
+        h("div",{},h("b",{},b.name),CAT.default_subs.includes(b.builtin?"balancers":"b:"+b.slug)?h("span",{class:"tag usr"},"Стандартная"):null,b.enabled?null:h("span",{class:"tag"},"выключена")),
+        h("div",{class:"muted",style:"text-align:right"},w.users.length+" чел."),
+        h("div",{class:"l2"},h("span",{},(b.nodes||[]).length+" серв."),(b.sources||[]).length?h("span",{},(b.sources||[]).length+" подп."):null,h("span",{},deliveryChannelName(b.channelId)))); }),
+      bs.length?null:h("div",{class:"empty"},"Своих групп пока нет. Группа — набор серверов, который вы выдаёте целиком: тарифу или человеку.")));
+  let right;
+  if(cur&&BDRAFT) right=groupEditor(cur);
+  else right=h("div",{class:"detail"},h("div",{class:"empty"},"Выберите группу слева или создайте новую. Группа — набор серверов и подписок; доступ к ней выдаётся тарифу или конкретному человеку."));
+  return h("div",{class:"split"+(cur?" hasdet":"")},list,right);
+}
+function groupEditor(cur){
+  const d=BDRAFT, isNew=!cur.id;
+  const w=isNew?{users:[],plans:[]}:whoSees(d.slug);
+  const chip=(label,sub,on,rm)=>h("span",{class:"chip"},h("span",{},label,sub?h("span",{class:"muted",style:"font-size:11px"}," "+sub):null),h("button",{title:"убрать из группы",onclick:rm},"×"));
+  const addChip=(label,sub,add)=>h("span",{class:"chip add",onclick:add},"+ "+label,sub?h("span",{style:"font-size:11px;margin-left:4px"},sub):null);
+  const nodes=CAT.nodes||[], srcs=CAT.sources||[];
+  const q=BFILTER.trim().toLowerCase();
+  const nodeSub=n=>n.mode==="via"?"через основной":"ссылка";
+  const svs=CAT.servers||[];
+  const toks=bundleTokens(d);
+  const tokInfo=t=>{
+    const [k,r]=t.split(":"), id=parseInt(r||"0",10);
+    if(k==="main") return {label:"Балансировщик",sub:deliveryChannelName(d.channelId)};
+    if(k==="n"){ const n=nodes.find(x=>x.id===id)||{name:"?"}; return {label:n.name,sub:nodeSub(n)}; }
+    if(k==="x"){ const x=srcs.find(y=>y.id===id)||{name:"?",nodes:0}; return {label:"☰ "+x.name,sub:x.nodes+" серв."}; }
+    const v=svs.find(y=>y.id===id)||{name:"?",route:"direct"}; return {label:v.name,sub:"установленный · "+(ROUTES[v.route||"direct"])};
+  };
+  const move=(i,dx)=>{ const a=bundleTokens(d), j=i+dx; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; d.order=a; render(); };
+  const drop=t=>{ const [k,r]=t.split(":"), id=parseInt(r||"0",10); if(k==="main"){d.main=false;d.channelId="";} else if(k==="n") d.nodes.delete(id); else if(k==="x") d.sources.delete(id); else d.servers.delete(id); d.order=(d.order||[]).filter(x=>x!==t); render(); };
+  const inV=svs.filter(v=>d.servers.has(v.id)), outV=svs.filter(v=>!d.servers.has(v.id)&&(!q||v.name.toLowerCase().includes(q)));
+  const inN=nodes.filter(n=>d.nodes.has(n.id)), outN=nodes.filter(n=>!d.nodes.has(n.id)&&(!q||n.name.toLowerCase().includes(q)));
+  const inS=srcs.filter(x=>d.sources.has(x.id)), outS=srcs.filter(x=>!d.sources.has(x.id)&&(!q||x.name.toLowerCase().includes(q)));
+  const nm=h("input",{value:d.name,placeholder:"название, например VIP",oninput:e=>d.name=e.target.value});
+  const sl=h("input",{value:d.slug,disabled:!isNew,placeholder:"латиница, цифры, дефис",oninput:e=>d.slug=e.target.value,title:"потом не меняется"});
+  const so=h("input",{type:"number",value:d.sort,style:"width:80px",oninput:e=>d.sort=parseInt(e.target.value||"0",10)});
+  return h("div",{class:"detail"},
+    h("div",{class:"dh",style:"padding-bottom:12px"},h("div",{class:"row"},h("button",{class:"b s back",onclick:()=>{ BSEL=null; BDRAFT=null; render(); }},"← К списку"),
+      h("h2",{style:"flex:1"},isNew?"Новая группа":d.name),h("button",{class:"b s",onclick:()=>{ BSEL=null; BDRAFT=null; render(); }},"✕"))),
+    h("div",{class:"db"},
+      h("div",{class:"grid"},h("div",{},h("div",{class:"k"},"Название"),nm),h("div",{},h("div",{class:"k"},"Адрес"+(isNew?"":" (не меняется)")),sl),h("div",{},h("div",{class:"k"},"Порядок"),so)),
+      deliveryControls(d,cur),
+      h("div",{class:"sec"},h("h3",{},"В группе ("+toks.length+")"),h("span",{class:"muted"},"порядок сверху вниз: так серверы идут в приложении")),
+      toks.length?h("div",{},toks.map((t,i)=>{
+        const info=tokInfo(t);
+        return h("div",{class:"row",style:"gap:6px;padding:5px 0;border-bottom:1px solid var(--line)"},
+          h("span",{class:"muted",style:"width:22px"},String(i+1)),h("b",{class:"grow"},info.label,info.sub?h("span",{class:"muted",style:"font-size:12px;font-weight:400"}," · "+info.sub):null),
+          h("button",{class:"b s",title:"выше",disabled:i===0,onclick:()=>move(i,-1)},"▲"),h("button",{class:"b s",title:"ниже",disabled:i===toks.length-1,onclick:()=>move(i,1)},"▼"),
+          h("button",{class:"b s",title:"убрать из группы",onclick:()=>drop(t)},"×"));
+      })):h("div",{class:"muted"},"пока пусто: добавьте серверы ниже"),
+      h("div",{class:"sec"},h("h3",{},"Можно добавить"),h("input",{placeholder:"фильтр по названию",value:BFILTER,style:"max-width:220px",id:"bfq",oninput:e=>{ BFILTER=e.target.value; render(); const i=$("#bfq"); i.focus(); i.setSelectionRange(99,99); }})),
+      h("div",{class:"mem"},outN.map(n=>addChip(n.name,nodeSub(n),()=>{ d.nodes.add(n.id); render(); })),outS.map(x=>addChip("☰ "+x.name,x.nodes+" серв.",()=>{ d.sources.add(x.id); render(); })),outV.map(v=>addChip(v.name,"установленный · "+ROUTES[v.route||"direct"],()=>{ d.servers.add(v.id); render(); })),
+        outN.length+outS.length+outV.length?null:h("span",{class:"muted"},nodes.length+srcs.length+svs.length?"всё уже в группе":"Сначала добавьте серверы или категории в каталог")),
+      isNew?null:h("div",{},h("div",{class:"sec"},h("h3",{},"Кто получает группу")),
+        h("div",{},w.plans.length?w.plans.map(p=>h("span",{class:"chip",style:"padding-right:10px"},"тариф «"+p.name+"»")):h("span",{class:"muted"},"ни один тариф не включает группу")),
+        h("div",{style:"margin-top:6px"},w.users.length?[w.users.slice(0,12).map(u=>h("span",{class:"chip",style:"padding-right:10px"},"№"+u.id+" "+u.nick)),w.users.length>12?h("span",{class:"muted"},"и ещё "+(w.users.length-12)):null]:h("span",{class:"muted"},"сейчас её не получает ни один человек")),
+        h("div",{class:"hint"},"Доступ выдаётся тарифу (вкладка «Пользователи» → «Тарифы») или человеку лично (его карточка → «Доступ»).")),
+      h("div",{class:"act",style:"margin-top:14px"},
+        h("button",{class:"b",onclick:async()=>{ const ok=await catAct(isNew?"POST":"PUT",isNew?"/api/bundles":"/api/bundles/"+d.id,bundleBody(d),isNew?"Группа создана":"Группа сохранена"); if(ok){USERS=await api("GET","/api/users"); const nb=(CAT.bundles||[]).find(b=>b.slug===d.slug); BSEL=nb?nb.id:null; BDRAFT=null; render(); } }},isNew?"Создать":"Сохранить"),
+        isNew||cur.builtin||CAT.default_subs.includes("b:"+cur.slug)?null:h("button",{class:"b d",onclick:async()=>{ if(!confirm("Удалить группу «"+d.name+"»? Она пропадёт у тарифов и людей (серверы останутся).")) return; if(await catAct("DELETE","/api/bundles/"+d.id,undefined,"Удалена")){ BSEL=null; BDRAFT=null; render(); } }},"Удалить"))));
+}
+async function catAct(method,path,body,msg){ try{ CAT=await api(method,path,body); if(msg) toast(msg); render(); return true; }catch(e){ toast(e.message,true); return false; } }
+const modeSel=cur=>{ const m=h("select",{style:"width:auto"},h("option",{value:"direct"},"отдать ссылку"),h("option",{value:"via"},"через основной сервер")); m.value=cur||"direct"; return m; };
+function sLinks(){
+  const nodeRow=n=>{
+    const nm=h("input",{value:n.name,style:"width:150px"}), nt=h("input",{value:n.note||"",style:"width:110px"}), en=h("input",{type:"checkbox",checked:n.enabled}), md=modeSel(n.mode),
+      lk=h("input",{placeholder:n.id?"новая ссылка":"ссылка vless:// vmess:// trojan:// ss:// hysteria2://",class:n.id?"":"grow",style:n.id?"width:140px":"",type:"text",autocomplete:"off",spellcheck:false});
+    const body=()=>({name:nm.value,note:nt.value,enabled:en.checked,link:lk.value,mode:md.value});
+    const inB=(CAT.bundles||[]).filter(b=>(b.nodes||[]).includes(n.id));
+    return h("tr",{},h("td",{},nm),h("td",{class:"muted"},n.id?h("div",{},n.type+" · "+n.server+":"+n.port,h("div",{style:"margin-top:3px"},inB.length?inB.map(b=>h("span",{class:"tag usr"},b.name)):h("span",{style:"font-size:11px"},"ни в одной группе"))):lk),h("td",{},md),h("td",{},nt),h("td",{},en),
+      h("td",{},n.id?lk:null),h("td",{},h("div",{class:"row"},
+        h("button",{class:"b s",onclick:()=>catAct(n.id?"PUT":"POST",n.id?"/api/custom-nodes/"+n.id:"/api/custom-nodes",body(),n.id?"Сервер сохранён":"Сервер добавлен")},n.id?"Сохранить":"Добавить"),
+        n.id?h("button",{class:"b d",onclick:()=>{ if(confirm("Удалить сервер «"+n.name+"»? Он исчезнет из всех групп.")) catAct("DELETE","/api/custom-nodes/"+n.id,undefined,"Удалён"); }},"Удалить"):null)));
+  };
+  return h("div",{class:"card tw"},h("h2",{},"Серверы по ссылке"),
+    h("div",{class:"hint"},"Отдельные серверы вне балансировщика: они не проверяются и не участвуют в выборе узла. «Отдать ссылку»: человек получает ссылку на этот сервер в подписке. «Через основной сервер»: он подключается к вашему шлюзу (отдельный ключ), шлюз пересылает трафик на этот сервер, ссылка не раскрывается. Люди получают серверы только внутри групп. Ссылка нигде не показывается после сохранения."),
+    h("table",{},h("tr",{},["Название","Тип, адрес и группы","Режим","Заметка","Включён","Заменить ссылку",""].map(t=>h("th",{},t))),
+      CAT.nodes.map(nodeRow),nodeRow({id:0,name:"",note:"",enabled:true,mode:"direct"})));
+}
+function sSources(){
+  const srcRow=x=>{
+    const nm=h("input",{value:x.name,style:"width:150px",placeholder:"название"}), md=modeSel(x.mode), en=h("input",{type:"checkbox",checked:x.enabled}),
+      ur=h("input",{placeholder:x.id?"новый адрес":"адрес подписки https://…",type:"text",autocomplete:"off",spellcheck:false,style:x.id?"width:140px":"width:230px"});
+    const body=()=>({name:nm.value,mode:md.value,enabled:en.checked,url:ur.value});
+    const st=x.error?h("div",{class:"bad",style:"font-size:12px",title:x.error},"ошибка: "+x.error.slice(0,80)):h("div",{class:"muted",style:"font-size:12px"},x.refreshed?"обновлена "+fmtDT(x.refreshed):"ещё не загружена");
+    return h("tr",{},h("td",{},nm),h("td",{class:"muted"},x.id?x.host:ur),h("td",{},md),h("td",{},x.id?h("div",{},x.nodes+" серв.",st):null),h("td",{},en),h("td",{},x.id?ur:null),
+      h("td",{},h("div",{class:"row"},
+        h("button",{class:"b s",onclick:()=>catAct(x.id?"PUT":"POST",x.id?"/api/ext-sources/"+x.id:"/api/ext-sources",body(),x.id?"Подписка сохранена":"Подписка добавлена")},x.id?"Сохранить":"Добавить"),
+        x.id?h("button",{class:"b s",onclick:()=>catAct("POST","/api/ext-sources/"+x.id+"/refresh",undefined,"Обновлено")},"Обновить"):null,
+        x.id?h("button",{class:"b d",onclick:()=>{ if(confirm("Удалить подписку «"+x.name+"» вместе с её серверами?")) catAct("DELETE","/api/ext-sources/"+x.id,undefined,"Удалена"); }},"Удалить"):null)));
+  };
+  return h("div",{class:"card tw"},h("h2",{},"Внешние подписки"),
+    h("div",{class:"hint"},"Серверы партнёров или провайдеров отдельно от балансировщика. Подписка загружается автоматически, режим задаётся на всю подписку. Адрес подписки после сохранения нигде не показывается. Серверы подписки выдаются людям через группы."),
+    h("table",{},h("tr",{},["Название","Адрес","Режим","Серверов","Включена","Заменить адрес",""].map(t=>h("th",{},t))),
+      (CAT.sources||[]).map(srcRow),srcRow({id:0,name:"",mode:"direct",enabled:true})));
+}
+
+// ---------------------------------------------------------------- the site for people: address, certificate, look, instructions, forum
+let SITE=null;
+const SITESUB=[["main","Сайт"],["pages","Инструкции"],["forum","Форум"]];
+VIEWS.site=function(){
+  const sub=SUB.site||"main";
+  return ({main:siteMain,pages:pagesCard,forum:vForum})[sub]();
+};
+function siteMain(){
+  if(!SITE) return h("div",{class:"hint"},"загрузка…");
+  const S=SITE.settings, c=SITE.cert;
+  const chk=(id,v)=>h("input",{type:"checkbox",id,checked:!!v});
+  const inp=(id,v,ph)=>h("input",{id,value:v==null?"":v,placeholder:ph||"",class:"grow"});
+  const f={gid:inp("f-gid",S.google_client_id,"123…apps.googleusercontent.com"),gsec:inp("f-gsec",S.google_client_secret,"GOCSPX-…"),enabled:chk("f-en",S.site_enabled),domain:inp("f-dom",S.site_domain,"vpn.example.com"),email:inp("f-mail",S.site_email,"admin@example.com"),name:inp("f-name",S.site_name),
+    support:h("textarea",{style:"min-height:60px"},S.site_support||""),reg:chk("f-reg",S.site_registration),trial:h("input",{type:"number",min:0,max:365,value:S.site_trial_days,style:"width:90px"}),
+    stg:chk("f-stg",S.site_acme_staging),via:chk("f-via",S.site_via_reality),
+    theme:h("select",{style:"width:auto"},[["auto","как на устройстве"],["light","светлая"],["dark","тёмная"]].map(([v,t])=>h("option",{value:v,selected:v===(S.site_theme||"auto")},t))),
+    pal:h("select",{style:"width:auto"},[["blue","синяя"],["green","зелёная"],["teal","бирюзовая"],["violet","фиолетовая"],["orange","оранжевая"],["rose","розовая"],["graphite","графит"],["custom","свой цвет"]].map(([v,t])=>h("option",{value:v,selected:v===(S.site_palette||"blue")},t))),
+    accent:h("input",{type:"color",value:/^#[0-9a-fA-F]{6}$/.test(S.site_accent||"")?S.site_accent:"#2563eb",style:"width:60px;padding:2px"}),
+    fimg:chk("f-fimg",S.forum_images),ffil:chk("f-ffil",S.forum_files)};
+  const saveSite=()=>save({google_client_id:f.gid.value.trim(),google_client_secret:f.gsec.value.trim(),site_enabled:f.enabled.checked,site_domain:f.domain.value.trim(),site_email:f.email.value.trim(),site_name:f.name.value.trim(),site_support:f.support.value.trim(),
+    site_registration:f.reg.checked,site_trial_days:parseInt(f.trial.value||"0",10),site_acme_staging:f.stg.checked,site_via_reality:f.via.checked,
+    site_theme:f.theme.value,site_palette:f.pal.value,site_accent:f.pal.value==="custom"?f.accent.value:"",forum_images:f.fimg.checked,forum_files:f.ffil.checked}).then(()=>load());
+  const certBox=()=>{
+    if(!S.site_enabled) return h("div",{class:"muted"},"Сайт выключен.");
+    if(c.message) return h("div",{class:"warn"},c.message);
+    if(c.ok) return h("div",{class:"ok"},"Сертификат выпущен"+(c.staging?" (тестовый, браузеры ему не доверяют)":"")+", действует до "+fmtDate(Date.parse(c.not_after)/1000)+", выдал "+(c.issuer||"?")+". Продлевается автоматически.");
+    return h("div",{},h("div",{class:"warn"},"Сертификата пока нет. Идёт получение, повтор каждые несколько минут."),c.error?h("div",{class:"bad",style:"margin-top:6px;word-break:break-word"},c.error):null);
+  };
+  return h("div",{},
+    h("div",{class:"grid"},card("Сайт",S.site_enabled?(c.running?"работает":"запускается"):"выключен",S.site_enabled&&c.running?"ok":""),
+      card("Адрес",SITE.public_url?h("a",{href:SITE.public_url,target:"_blank",rel:"noopener"},SITE.public_url):"—"),
+      card("Сертификат",c.ok?"выпущен":(S.site_enabled?"нет":"—"),c.ok?"ok":(S.site_enabled?"warn":"")),
+      card("Аккаунтов",SITE.active+" активных из "+SITE.accounts)),
+    h("div",{class:"card"},h("h2",{},"Адрес и сертификат"),certBox(),
+      h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"b s",onclick:()=>siteAct("POST","/api/site/cert/check",undefined,"Проверка запущена, статус обновится через несколько секунд").then(()=>setTimeout(load,6000))},"Выпустить / проверить сертификат сейчас")),
+      h("div",{class:"hint"},"Домен должен указывать на IP этого сервера (запись A), порт 80 должен быть открыт из интернета: Let's Encrypt проверяет домен через него. Сайт открывается по HTTPS на порту "+(SITE.https_listen||":8443")+", а с опцией ниже ещё и на обычном 443.")),
+    h("div",{class:"card"},h("h2",{},"Настройки сайта"),
+      h("div",{class:"row"},f.enabled,h("label",{for:"f-en"},"Сайт включён")),
+      h("div",{class:"k"},"Домен"),f.domain,h("div",{class:"k",style:"margin-top:8px"},"Почта для Let's Encrypt"),f.email,
+      h("div",{class:"k",style:"margin-top:8px"},"Название сервиса (входит в название подписки в приложении)"),f.name,h("div",{class:"k",style:"margin-top:8px"},"Контакты поддержки (показываются в кабинете)"),f.support,
+      h("div",{class:"row",style:"margin-top:8px"},f.reg,h("label",{for:"f-reg"},"Разрешить регистрацию"),h("span",{class:"muted"},"Бесплатных дней новому аккаунту:"),f.trial),
+      h("div",{class:"hint"},"Режим оплаты и тарифы настраиваются во вкладке «Пользователи»."),
+      h("div",{class:"row",style:"margin-top:8px"},f.via,h("label",{for:"f-via"},"Открывать сайт и на порту 443")),
+      h("div",{class:"hint"},"Шлюз будет отдавать сайт браузерам на 443, а VPN-клиенты с ключом продолжат подключаться. Включается, только когда сертификат уже выпущен; ссылки получат домен вместо маскировки (клиентам нужно обновить подписку). Необязательно."),
+      h("div",{class:"row",style:"margin-top:8px"},f.stg,h("label",{for:"f-stg"},"Тестовые сертификаты (для проверки, браузер им не доверяет)")),
+      h("p",{},h("button",{class:"b",onclick:saveSite},"Сохранить"))),
+    h("div",{class:"card"},h("h2",{},"Вход через Google и Telegram"),
+      h("div",{class:"hint"},"Вход по логину и паролю работает всегда. Кнопка «Войти через Telegram» появляется, когда задан токен бота (вкладка «Уведомления»). Кнопка Google — когда заданы оба поля ниже."),
+      h("div",{class:"k",style:"margin-top:8px"},"Google Client ID"),f.gid,h("div",{class:"k",style:"margin-top:8px"},"Google Client secret"),f.gsec,
+      h("div",{class:"hint"},"В Google Cloud Console создайте OAuth-клиент типа «Веб-приложение» и добавьте адрес перенаправления: "+(SITE.public_url||"https://ВАШ_ДОМЕН")+"/auth/google/callback"),
+      h("p",{},h("button",{class:"b",onclick:saveSite},"Сохранить"))),
+    h("div",{class:"card"},h("h2",{},"Оформление и форум"),
+      h("div",{class:"row"},h("span",{class:"muted"},"Тема по умолчанию:"),f.theme,h("span",{class:"muted"},"Цвет:"),f.pal,f.accent),
+      h("div",{class:"hint"},"Каждый посетитель может выбрать свою тему и цвет кнопкой 🎨 в шапке сайта; здесь задаётся вид по умолчанию. «Свой цвет» берётся из выбора справа."),
+      h("div",{class:"row",style:"margin-top:8px"},f.fimg,h("label",{for:"f-fimg"},"Пользователи могут прикладывать картинки на форуме (до 1 МБ)")),
+      h("div",{class:"row"},f.ffil,h("label",{for:"f-ffil"},"Пользователи могут прикладывать файлы на форуме (до 10 МБ)")),
+      h("div",{class:"hint"},"Администратор прикладывает файлы без ограничений. Файлы видят только вошедшие на сайт. На каждый аккаунт приходится не больше 100 МБ вложений."),
+      h("p",{},h("button",{class:"b",onclick:saveSite},"Сохранить"))));
+}
+
+// ---------------------------------------------------------------- settings: the main ones with explanations, and every parameter in one list
+function lines(v){ return v.split("\n").map(x=>x.trim()).filter(Boolean); }
+async function save(obj){ try{ SET=await api("PUT","/api/settings",obj); toast("Сохранено и применено"); render(); }catch(e){ toast(e.message,true);} }
+async function reset(key){ if(!confirm("Сбросить «"+key+"» к значению из config.yaml? Оно вернётся после перезапуска контроллера.")) return; try{ await api("DELETE","/api/settings/"+key); toast("Сброшено в базе"); load(); }catch(e){ toast(e.message,true);} }
+function help(k){ return h("div",{class:"hint"},(SET.help[k]||"")+(SET.overridden.includes(k)?" · изменено в панели":"")); }
+const SETSUB=[["main","Основные"],["all","Все параметры"]];
+let SETQ="";
+VIEWS.settings=function(){
+  const sub=SUB.settings||"main";
+  return sub==="all"?setAll():vSettingsMain();
+};
+function setAll(){
+  const V=SET.values, keys=Object.keys(SET.help).filter(k=>!["subscriptions","users_subscriptions"].includes(k)).sort();
+  const box=h("div",{});
+  const rowFor=k=>{
+    const v=V[k], ov=SET.overridden.includes(k);
+    let inp, get;
+    if(typeof v==="boolean"){ inp=h("input",{type:"checkbox",style:"width:auto",checked:v}); get=()=>inp.checked; }
+    else if(typeof v==="number"){ inp=h("input",{type:"number",step:"any",value:v}); get=()=>Number(inp.value); }
+    else if(typeof v==="string"){ inp=h("input",{value:v}); get=()=>inp.value; }
+    else if(Array.isArray(v)&&v.every(x=>typeof x==="string")){ inp=h("textarea",{style:"min-height:60px"},v.join("\n")); get=()=>lines(inp.value); }
+    else { inp=h("textarea",{style:"min-height:80px;font-family:monospace;font-size:12px"},JSON.stringify(v,null,1)); get=()=>JSON.parse(inp.value); }
+    return h("div",{class:"srow"+(ov?" ov":"")},
+      h("div",{},h("div",{class:"kn"},k),ov?null:null),
+      h("div",{},inp,h("div",{class:"hint"},SET.help[k]||"")),
+      h("div",{class:"row"},h("button",{class:"b s",onclick:()=>{ let x; try{ x=get(); }catch(e){ return toast("Не разобрать значение: "+e.message,true); } save({[k]:x}); }},"Сохранить"),ov?h("button",{class:"b d",onclick:()=>reset(k)},"Сбросить"):null));
+  };
+  const draw=()=>{ const q=SETQ.toLowerCase(); box.replaceChildren(...keys.filter(k=>!q||(k+" "+(SET.help[k]||"")).toLowerCase().includes(q)).map(rowFor)); };
+  draw();
+  return h("div",{},
+    h("div",{class:"hint",style:"max-width:900px"},"Здесь все параметры, которые можно менять без перезапуска. Изменение действует сразу и хранится в базе; «Сбросить» убирает его, и после перезапуска вернётся значение из config.yaml. Те же параметры в терминале: set ключ значение (подробности: help ключ)."),
+    h("div",{class:"row",style:"margin-bottom:10px"},h("input",{class:"grow",placeholder:"поиск по ключу и описанию",value:SETQ,oninput:e=>{ SETQ=e.target.value; draw(); }}),h("span",{class:"muted"},keys.length+" параметров, изменено: "+SET.overridden.length)),
+    h("div",{class:"card"},box),
+    h("div",{class:"hint"},"Только через config.yaml (нужен перезапуск): адреса и порты, на которых слушают панель и шлюз, ключи Reality, пароли и интервалы циклов проверки."));
+}
+
+function vSettingsMain(channelOnly=false){
+  const V=Object.assign({blocked_exit_countries:[],probe_urls:[],subscriptions:[],services:[],required_services:[],rules:[]},SET.values);
+  for(const k of ["blocked_exit_countries","probe_urls","subscriptions","services","required_services","rules"]) if(!V[k]) V[k]=[];
+  let countries=[...(V.blocked_exit_countries||[])];
+  const chips=h("div",{});
+  const drawChips=()=>chips.replaceChildren(...countries.map(c=>h("span",{class:"chip"},c,h("button",{title:"убрать",onclick:()=>{countries=countries.filter(x=>x!==c);drawChips();}},"×"))));
+  drawChips();
+  const addI=h("input",{placeholder:"RU",maxlength:2,style:"width:80px;text-transform:uppercase"});
+  const exitCheck=h("input",{type:"checkbox",style:"width:auto",checked:V.exit_check});
+  const defAct=h("select",{},[["proxy","через балансировщик"],["block","блокировать (белый список)"]].map(([v,t])=>h("option",{value:v,selected:v===V.default_action},t)));
+  const ident=h("select",{},[["endpoint","одинаковые ссылки = один узел"],["link","каждая ссылка отдельным узлом"]].map(([v,t])=>h("option",{value:v,selected:v===V.node_identity},t)));
+  const gw=h("input",{value:V.gateway_name});
+  const margin=h("input",{type:"number",step:"0.05",min:"1",max:"3",value:V.switch_margin});
+  const confirmI=h("input",{type:"number",min:"1",max:"20",value:V.switch_confirm});
+  const probes=h("textarea",{},V.probe_urls.join("\n"));
+  const subs=h("textarea",{style:"min-height:120px"},V.subscriptions.join("\n"));
+  const minSpeed=h("input",{type:"number",min:"0",step:"1",value:Math.round((V.min_speed_kbps||0)/1000)});
+  const reqSvc=h("input",{value:(V.required_services||[]).join(", "),placeholder:"telegram, youtube"});
+  const svcs=h("textarea",{style:"min-height:200px;font-family:monospace;font-size:12px"},(V.services||[]).join("\n"));
+  let rules=V.rules.map(r=>({action:r.action||r.Action||"direct",match:(r.match||r.Match||[]).join("\n")}));
+  const rulesBox=h("div",{});
+  const drawRules=()=>rulesBox.replaceChildren(...rules.map((r,i)=>h("div",{class:"rule"},
+    h("div",{class:"row"},
+      h("span",{class:"muted"},(i+1)+"."),
+      h("select",{style:"width:auto",onchange:e=>r.action=e.target.value},[["direct","напрямую через сервер"],["block","блокировать"],["proxy","через балансировщик"]].map(([v,t])=>h("option",{value:v,selected:v===r.action},t))),
+      h("span",{style:"flex:1"}),
+      h("button",{class:"b s",disabled:i===0,onclick:()=>{[rules[i-1],rules[i]]=[rules[i],rules[i-1]];drawRules();}},"↑"),
+      h("button",{class:"b s",disabled:i===rules.length-1,onclick:()=>{[rules[i+1],rules[i]]=[rules[i],rules[i+1]];drawRules();}},"↓"),
+      h("button",{class:"b d",onclick:()=>{rules.splice(i,1);drawRules();}},"Удалить")),
+    h("textarea",{placeholder:"по одному на строку: *.ru, 100.200.255.0/24, port:25, keyword:ads",oninput:e=>r.match=e.target.value},r.match))));
+  drawRules();
+  const sec=(title,helpKeys,body,saveFn)=>channelOnly!==helpKeys.some(k=>k==="spread_mode"||k==="stable_mode")?null:h("div",{class:"card"},h("h2",{},title),helpKeys.map(help),body,h("div",{class:"row",style:"margin-top:10px"},h("button",{class:"b",onclick:saveFn},"Сохранить"),helpKeys.some(k=>SET.overridden.includes(k))?h("button",{class:"b d",onclick:()=>helpKeys.forEach(k=>SET.overridden.includes(k)&&reset(k))},"Сбросить"):null));
+  return h("div",{},
+    sec("Страны выхода",["blocked_exit_countries","exit_check"],h("div",{},chips,
+      h("div",{class:"row"},addI,h("button",{class:"b s",onclick:()=>{const c=addI.value.trim().toUpperCase(); if(/^[A-Z]{2}$/.test(c)&&!countries.includes(c)){countries.push(c);countries.sort();drawChips();} addI.value="";}},"Добавить")),
+      h("label",{class:"row",style:"margin-top:10px"},exitCheck,"Измерять страну выхода и не пускать пользователей на узлы из запрещённых стран")),
+      ()=>save({blocked_exit_countries:countries,exit_check:exitCheck.checked})),
+    sec("Правила фильтра трафика",["rules","default_action"],h("div",{},
+      h("div",{class:"hint"},"Правила проверяются сверху вниз, срабатывает первое подошедшее. Формат записей: *.ru, example.com, 100.200.255.0/24, port:25, keyword:слово, regex:…"),
+      rulesBox,h("button",{class:"b s",onclick:()=>{rules.push({action:"direct",match:""});drawRules();}},"+ Добавить правило"),
+      h("div",{style:"margin-top:12px"},h("div",{class:"k"},"Всё остальное"),defAct)),
+      ()=>save({rules:rules.map(r=>({action:r.action,match:lines(r.match)})),default_action:defAct.value})),
+    sec("Переключение узлов",["switch_margin","switch_confirm","probe_urls"],h("div",{},
+      h("div",{class:"row"},h("div",{},h("div",{class:"k"},"Запас (раз)"),margin),h("div",{},h("div",{class:"k"},"Циклов подряд"),confirmI)),
+      h("div",{class:"k",style:"margin-top:10px"},"Сайты для проверки узлов (по одному на строку)"),probes),
+      ()=>save({switch_margin:parseFloat(margin.value),switch_confirm:parseInt(confirmI.value,10),probe_urls:lines(probes.value)})),
+    sec("Качество узлов",["min_speed_kbps","required_services","services"],h("div",{},
+      h("div",{class:"row"},h("div",{},h("div",{class:"k"},"Минимальная скорость, Мбит/с (0 = не учитывать)"),minSpeed),h("div",{class:"grow"},h("div",{class:"k"},"Обязательные сервисы (через запятую)"),reqSvc)),
+      h("div",{class:"k",style:"margin-top:10px"},"Сервисы для проверки: имя = адрес, адрес, … (http://, https:// или tcp://хост:порт)"),svcs),
+      ()=>save({min_speed_kbps:Math.round(parseFloat(minSpeed.value||"0")*1000),required_services:reqSvc.value.split(/[,\s]+/).filter(Boolean),services:lines(svcs.value)})),
+    sec("Название",["gateway_name"],gw,()=>save({gateway_name:gw.value})),
+    channelOnly?null:h("div",{class:"hint"},"Остальные параметры доступны на вкладке «Все параметры»."));
+}
+
+// ---------------------------------------------------------------- terminal: the commands of the command line, with a reference at the side
+let TERMHELP=null, TERMQ="", TERMHIST=[], TERMPOS=0, TERMOUT=[["info","Терминал панели: те же команды, что в командной строке сервера. Введите help — список, help КОМАНДА или help КЛЮЧ — описание. Стрелки ↑↓ — прошлые команды, клик по подсказке справа вставляет её."]];
+VIEWS.term=function(){
+  const out=h("div",{id:"term"});
+  const drawOut=()=>{ out.replaceChildren(...TERMOUT.map(([c,t])=>h("div",{class:c},t))); out.scrollTop=out.scrollHeight; };
+  const inp=h("input",{class:"grow",id:"termin",autocomplete:"off",spellcheck:"false",placeholder:"команда, например: users",
+    onkeydown:e=>{
+      if(e.key==="Enter"){ run(inp.value); inp.value=""; }
+      else if(e.key==="ArrowUp"){ if(TERMPOS>0){ TERMPOS--; inp.value=TERMHIST[TERMPOS]||""; } e.preventDefault(); }
+      else if(e.key==="ArrowDown"){ if(TERMPOS<TERMHIST.length){ TERMPOS++; inp.value=TERMHIST[TERMPOS]||""; } e.preventDefault(); }
+    }});
+  async function run(line){
+    line=line.trim(); if(!line) return;
+    TERMHIST.push(line); TERMHIST=TERMHIST.slice(-100); TERMPOS=TERMHIST.length;
+    if(line==="clear"||line==="cls"){ TERMOUT=[]; return drawOut(); }
+    TERMOUT.push(["cmd","› "+line]); drawOut();
+    try{
+      const r=await api("POST","/api/terminal",{line});
+      if(r.out) TERMOUT.push(["",r.out.replace(/\n$/,"")]);
+      if(r.error) TERMOUT.push(["err",r.error]);
+    }catch(e){ TERMOUT.push(["err",e.message]); }
+    TERMOUT=TERMOUT.slice(-400); drawOut();
+  }
+  const ref=h("div",{class:"card ref"},h("h2",{},"Справочник"),h("div",{class:"hint"},"загрузка…"));
+  const drawRef=()=>{
+    if(!TERMHELP) return;
+    const q=TERMQ.toLowerCase();
+    const body=[];
+    TERMHELP.groups.forEach(g=>{
+      const cs=g.cmds.filter(c=>!q||(c.cmd+" "+c.desc).toLowerCase().includes(q));
+      if(!cs.length) return;
+      body.push(h("h3",{},g.title));
+      cs.forEach(c=>body.push(h("div",{class:"c",onclick:()=>{ inp.value=c.cmd.split(/\s{2,}/)[0].replace(/\s*[\[<(].*$/,"")+" "; inp.focus(); }},h("code",{},c.cmd),h("div",{},c.desc))));
+    });
+    const ss=TERMHELP.settings.filter(s=>!q||(s.key+" "+s.help).toLowerCase().includes(q));
+    if(ss.length){ body.push(h("h3",{},"Настройки: get / set / reset ("+ss.length+")")); ss.forEach(s=>body.push(h("div",{class:"c",onclick:()=>{ inp.value="set "+s.key+" "; inp.focus(); }},h("code",{},s.key),h("div",{},s.help)))); }
+    ref.replaceChildren(h("h2",{},"Справочник"),h("input",{placeholder:"поиск по командам и настройкам",value:TERMQ,oninput:e=>{ TERMQ=e.target.value; drawRef(); const i=ref.querySelector("input"); i.focus(); i.setSelectionRange(999,999); }}),...body);
+  };
+  if(TERMHELP) drawRef(); else api("GET","/api/terminal/help").then(r=>{ TERMHELP=r; drawRef(); }).catch(e=>ref.append(h("div",{class:"bad"},e.message)));
+  drawOut();
+  setTimeout(()=>{ const i=$("#termin"); if(i) i.focus(); },0);
+  return h("div",{},
+    h("div",{class:"hint",style:"max-width:900px"},"Всё, что делает панель, можно сделать и здесь: пользователи, оплата, серверы, настройки, бэкапы. Команды «run» и «token» только в консоли самого сервера. clear — очистить экран."),
+    h("div",{class:"termwrap"},h("div",{},out,h("div",{class:"termin"},h("span",{},"›"),inp)),ref));
+};
+
+let NETNEW=null;
+
+function netAge(ts){ if(!ts) return ["не подключался","bad"]; const d=(Date.now()-Date.parse(ts))/1000; return d<180?["в сети","ok"]:[ "был "+(d<3600?Math.round(d/60)+" мин":d<86400?Math.round(d/3600)+" ч":Math.round(d/86400)+" дн")+" назад","bad"]; }
+function netToken(res){ // a token is shown once: the panel keeps only its hash
+  return h("div",{class:"card"},h("h2",{},"Токен сервера «"+(res.server?res.server.name:"")+"»"),
+    h("p",{class:"hint"},"Токен показывается один раз. Выполните команду на машине, где нужен сервер (после установки токен хранится в её конфигурации):"),
+    h("pre",{style:"white-space:pre-wrap;word-break:break-all;user-select:all"},res.command||res.token),
+    h("div",{class:"row"},copyBtn(res.command||res.token),h("button",{class:"b s",onclick:()=>{ NETNEW=null; render(); }},"Закрыть")));
+}
+// how an installed server is given out: directly, through the main server, or as a node of the balancer pool
+function routeSel(s,act){
+  const sel=h("select",{style:"width:auto;margin-top:6px",title:"как выдавать сервер людям"},Object.entries(ROUTES).map(([v,t])=>h("option",{value:v},t)));
+  sel.value=s.route||"direct";
+  sel.onchange=()=>act(async()=>{ await api("POST","/api/servers/"+s.id+"/route",{mode:sel.value}); CAT=await api("GET","/api/catalog"); },"Режим сохранён");
+  const inB=(s.bundles||[]).map(k=>{ const b=(CAT&&CAT.bundles||[]).find(x=>"b:"+x.slug===k); return b?b.name:k; });
+  return h("div",{},sel,h("div",{class:"muted",style:"font-size:12px;margin-top:4px"},inB.length?"в группах: "+inB.join(", "):"ни в одной группе"));
+}
+function vNet(){
+  if(!NET) return h("div",{class:"hint"},"загрузка…");
+  const name=h("input",{placeholder:"имя, например Берлин"}), kind=h("select",{},h("option",{value:"balancer"},"балансировщик (--mode balancer-only)"),h("option",{value:"endnode"},"конечный сервер (--mode end-node)"));
+  const act=async(fn,msg)=>{ try{ await fn(); if(msg) toast(msg); NET=await api("GET","/api/servers"); render(); }catch(e){ toast(e.message,true); } };
+  const rows=(NET.servers||[]).map(s=>{ const [st,cl]=netAge(s.last_seen); return h("tr",{},
+    h("td",{},h("b",{},s.name),h("div",{class:"muted",style:"font-size:12px"},s.kind==="balancer"?"балансировщик":"конечный сервер"),
+      s.kind==="endnode"?routeSel(s,act):null),
+    h("td",{},h("span",{class:"pill "+(s.enabled?cl:"bad")},s.enabled?st:"выключен"),h("div",{class:"muted",style:"font-size:12px"},s.last_seen?fmtDT(Date.parse(s.last_seen)/1000):"")),
+    h("td",{},(s.info&&s.info.host)||"—",h("div",{class:"muted",style:"font-size:12px"},(s.info&&s.info.version?"версия "+s.info.version:"")+(s.info&&s.info.links?" · ссылок: "+s.info.links.length:""))),
+    h("td",{},"↓ "+fmtBytes(s.down)+" ↑ "+fmtBytes(s.up)),
+    h("td",{},h("div",{class:"row"},
+      h("button",{class:"b s",onclick:()=>act(()=>api("POST","/api/servers/"+s.id+"/"+(s.enabled?"disable":"enable")),s.enabled?"Выключен":"Включён")},s.enabled?"Выключить":"Включить"),
+      h("button",{class:"b s",onclick:async()=>{ if(!confirm("Выпустить новый токен? Прежний перестанет работать, сервер надо будет перенастроить.")) return; try{ NETNEW=await api("POST","/api/servers/"+s.id+"/token"); NETNEW.server=s; render(); }catch(e){ toast(e.message,true); } }},"Новый токен"),
+      h("button",{class:"b d",onclick:()=>{ if(confirm("Удалить сервер «"+s.name+"» из сети? Его ссылки исчезнут из подписок.")) act(()=>api("DELETE","/api/servers/"+s.id),"Удалён"); }},"Удалить")))); });
+  return h("div",{},
+    NETNEW?netToken(NETNEW):null,
+    h("div",{class:"card"},h("h2",{},"Сеть серверов"),
+      h("p",{class:"hint"},"Балансировщики и конечные серверы, установленные отдельно, сами подключаются к панели по токену (раз в 30 секунд). Они получают список пользователей: заблокированный, отключённый или с истёкшим сроком исчезает из списка, и его соединения на этих серверах закрываются. Ссылки серверов попадают в подписки: балансировщики в «balancers», конечные серверы в «servers»; «all» включает всё."),
+      h("p",{class:"hint"},"Роль этой установки: "+(NET.role==="panel"?"только панель":NET.role==="balancer"?"балансировщик":"балансировщик и панель")+". Адрес панели для серверов: "+NET.panel)),
+    netTrafficCard(),
+    h("div",{class:"card"},h("h2",{},"Добавить сервер"),h("div",{class:"row"},name,kind,
+      h("button",{class:"b",onclick:async()=>{ try{ NETNEW=await api("POST","/api/servers",{name:name.value,kind:kind.value}); NET=await api("GET","/api/servers"); render(); }catch(e){ toast(e.message,true); } }},"Создать и получить команду"))),
+    h("div",{class:"card tw"},h("table",{},h("tr",{},h("th",{},"Сервер"),h("th",{},"Состояние"),h("th",{},"Адрес"),h("th",{},"Трафик пользователей"),h("th",{},"")),rows.length?rows:h("tr",{},h("td",{colspan:5,class:"hint"},"серверов пока нет")))));
+}
+
+
+let BK=null;
+async function bkRaw(method,path,body){ const r=await fetch(path,{method,headers:{"Authorization":"Bearer "+TOKEN},body}); if(!r.ok){ let j=null; try{ j=await r.json(); }catch(e){} throw new Error((j&&j.error)||("HTTP "+r.status)); } return r; }
+async function bkAct(fn,msg){ try{ await fn(); if(msg) toast(msg); await load(); }catch(e){ toast(e.message,true); } }
+function fmtSize(n){ return n>1048576?(n/1048576).toFixed(1)+" МБ":Math.max(1,Math.round(n/1024))+" КБ"; }
+function vBackup(){
+  if(!BK) return h("div",{class:"hint"},"загрузка…");
+  const fi=h("input",{type:"file"});
+  const rows=(BK.backups||[]).map(b=>h("tr",{},h("td",{style:"word-break:break-all"},b.name),h("td",{},fmtSize(b.size)),h("td",{},fmtDT(Date.parse(b.created)/1000)),
+    h("td",{},h("div",{class:"row"},
+      h("button",{class:"b s",onclick:()=>bkAct(async()=>{ const r=await bkRaw("GET","/api/backups/"+b.name); const u=URL.createObjectURL(await r.blob()); const a=h("a",{href:u,download:b.name}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); })},"Скачать"),
+      h("button",{class:"b",onclick:()=>{ if(confirm("Заменить ВСЕ данные содержимым этой копии? Текущие данные будут сохранены в страховочную копию.")) bkAct(()=>api("POST","/api/backups/"+b.name+"/restore"),"Восстановлено"); }},"Восстановить"),
+      h("button",{class:"b d",onclick:()=>{ if(confirm("Удалить копию?")) bkAct(()=>api("DELETE","/api/backups/"+b.name),"Удалено"); }},"Удалить")))));
+  return h("div",{},
+    h("div",{class:"card"},h("h2",{},"Резервные копии"),
+      h("p",{class:"hint"},"В копию входят пользователи, тарифы, сайт и платежи, внешние серверы и подписки, WireGuard, форум, трафик и настройки панели. Автоматически: каждые "+BK.interval+", хранится "+BK.keep+" шт. Папка: "+BK.dir+"."),
+      h("p",{class:"hint"},BK.encrypted?"Копии шифруются паролем backup_password из config.yaml.":"Копии НЕ зашифрованы, а в них есть ключи и хеши паролей. Задайте backup_password в config.yaml и храните файлы в надёжном месте."),
+      h("p",{},h("button",{class:"b",onclick:()=>bkAct(()=>api("POST","/api/backups"),"Копия создана")},"Сделать копию сейчас"))),
+    h("div",{class:"card tw"},h("table",{},h("tr",{},h("th",{},"Файл"),h("th",{},"Размер"),h("th",{},"Создана"),h("th",{},"")),rows.length?rows:h("tr",{},h("td",{colspan:4,class:"hint"},"копий пока нет")))),
+    h("div",{class:"card"},h("h2",{},"Восстановить из файла"),h("p",{class:"hint"},"Подходит для переноса на новый сервер: поставьте balancer, скопируйте config.yaml (с тем же backup_password) и загрузите файл."),
+      h("div",{class:"row"},fi,h("button",{class:"b d",onclick:()=>{ const f=fi.files[0]; if(!f) return toast("выберите файл",true); if(confirm("Заменить ВСЕ данные содержимым файла?")) bkAct(async()=>{ await bkRaw("POST","/api/backups/restore",await f.arrayBuffer()); },"Восстановлено"); }},"Восстановить"))));
+}
+
+// ---- forum (moderation of the topics of the site)
+let FORUM=null, FTOPIC=null;
+const FKIND={bug:"Ошибка",question:"Вопрос",idea:"Идея",other:"Другое"};
+async function forumAct(method,path,body,msg){ try{ await api(method,path,body); if(method==="DELETE") FTOPIC=null; if(msg) toast(msg); await load(); }catch(e){ toast(e.message,true); } }
+async function forumBlobUrl(f){ const r=await bkRaw("GET","/api/forum/files/"+f.id); return URL.createObjectURL(await r.blob()); }
+async function forumDownload(f){ try{ const u=await forumBlobUrl(f); const a=h("a",{href:u,download:f.name}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),8000); }catch(e){ toast(e.message,true); } }
+function forumThumb(f){ const im=h("img",{alt:f.name,style:"max-width:160px;max-height:110px;border-radius:8px;border:1px solid var(--line)"}); forumBlobUrl(f).then(u=>im.src=u).catch(()=>{}); return im; }
+function vForum(){
+  if(!FORUM) return h("div",{class:"hint"},"загрузка…");
+  const ts=FORUM.topics||[];
+  const list=h("div",{class:"card tw"},h("h2",{},"Форум пользователей"+(FORUM.waiting?" · ждут ответа: "+FORUM.waiting:"")),
+    h("div",{class:"hint"},"Тему видят только вошедшие на сайт пользователи; автор показан как «Пользователь №», без почты и имени. Здесь можно отвечать от имени поддержки, закрывать, закреплять и скрывать темы."),
+    h("table",{},h("tr",{},["Тема","Тип","Автор","Сообщений","Статус","Обновлена",""].map(t=>h("th",{},t))),
+      ts.map(t=>h("tr",{},h("td",{},(t.pinned?"📌 ":"")+t.title,t.hidden?h("span",{class:"muted"}," (скрыта)"):null),h("td",{},FKIND[t.kind]||t.kind),h("td",{class:"muted"},t.author),h("td",{},t.posts),
+        h("td",{class:t.status==="open"?"ok":"muted"},t.status==="open"?"открыта":"закрыта"),h("td",{class:"muted"},fmtDT(t.last)),
+        h("td",{},h("button",{class:"b s",onclick:async()=>{ FTOPIC=await api("GET","/api/forum/topics/"+t.id); render(); window.scrollTo(0,document.body.scrollHeight); }},"Открыть"))))),
+    ts.length?null:h("div",{class:"muted"},"Тем пока нет."));
+  if(!FTOPIC) return h("div",{},list);
+  const t=FTOPIC.topic, ta=h("textarea",{rows:4,style:"width:100%",placeholder:"ответ от имени поддержки",maxlength:4000}), fl=h("input",{type:"file",multiple:true});
+  const op=(o,label,cls)=>h("button",{class:"b "+(cls||"s"),onclick:()=>forumAct("POST","/api/forum/topics/"+t.id+"/"+o,undefined,"Готово")},label);
+  const det=h("div",{class:"card"},h("div",{class:"row"},h("h2",{style:"margin:0"},(t.pinned?"📌 ":"")+t.title),h("button",{class:"b s",onclick:()=>{ FTOPIC=null; render(); }},"Закрыть окно")),
+    h("div",{class:"muted"},(FKIND[t.kind]||t.kind)+" · "+t.author+" · "+(t.status==="open"?"открыта":"закрыта")+(t.hidden?" · скрыта":"")),
+    h("div",{class:"row"},t.status==="open"?op("close","Закрыть тему"):op("open","Открыть снова"),t.pinned?op("unpin","Открепить"):op("pin","Закрепить"),t.hidden?op("show","Показать"):op("hide","Скрыть"),
+      h("button",{class:"b d",onclick:()=>{ if(confirm("Удалить тему вместе с сообщениями?")) forumAct("DELETE","/api/forum/topics/"+t.id,undefined,"Удалено"); }},"Удалить")),
+    FTOPIC.posts.map(p=>h("div",{class:"card",style:p.staff?"border-color:var(--accent)":""},h("div",{class:"muted",style:"font-size:12px"},p.author+" · "+fmtDT(p.created)+(p.hidden?" · скрыто":"")),
+      h("div",{style:"white-space:pre-wrap;word-break:break-word"},p.body),
+      (p.files||[]).map(f=>h("div",{class:"row"},f.kind==="image"?forumThumb(f):null,
+        h("button",{class:"b s",onclick:()=>forumDownload(f)},"📎 "+f.name+" · "+fmtBytes(f.size)),
+        h("button",{class:"b d",onclick:()=>{ if(confirm("Удалить вложение?")) forumAct("DELETE","/api/forum/files/"+f.id,undefined,"Удалено"); }},"×"))),
+      h("div",{class:"row"},h("button",{class:"b s",onclick:()=>forumAct("POST","/api/forum/posts/"+p.id+"/"+(p.hidden?"show":"hide"),undefined,"Готово")},p.hidden?"Показать":"Скрыть")))),
+    ta,h("div",{class:"row"},fl,h("span",{class:"muted"},"Для администратора нет ограничений по размеру и типу.")),
+    h("p",{},h("button",{class:"b",onclick:async()=>{
+      if(!ta.value.trim()&&!fl.files.length) return;
+      try{ const fd=new FormData(); fd.append("body",ta.value); for(const f of fl.files) fd.append("file",f);
+        await bkRaw("POST","/api/forum/topics/"+t.id+"/reply",fd); toast("Ответ отправлен"); await load(); }catch(e){ toast(e.message,true); } }},"Ответить")));
+  return h("div",{},list,det);
+}
+
+// ---------------------------------------------------------------- statistics
+function fmtBytes(n){ n=n||0; const u=["Б","КБ","МБ","ГБ","ТБ"]; let i=0; while(n>=1024&&i<u.length-1){ n/=1024; i++; } return (i===0?Math.round(n):n>=100?n.toFixed(0):n>=10?n.toFixed(1):n.toFixed(2))+" "+u[i]; }
+function fmtBits(bps){ const b=(bps||0)*8; if(b<1000) return Math.round(b)+" бит/с"; if(b<1e6) return (b/1e3).toFixed(0)+" кбит/с"; if(b<1e9) return (b/1e6).toFixed(b<1e7?2:1)+" Мбит/с"; return (b/1e9).toFixed(2)+" Гбит/с"; }
+function fmtDur(sec){ sec=Math.max(0,Math.round(sec)); const d=Math.floor(sec/86400),hh=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60); if(d) return d+" д "+hh+" ч"; if(hh) return hh+" ч "+m+" мин"; if(m) return m+" мин"; return sec+" с"; }
+function fmtAgo(ts){ if(!ts) return "никогда"; const d=Date.now()/1000-ts; if(d<15) return "сейчас"; return fmtDur(d)+" назад"; }
+function sv(tag,attrs,...kids){ const e=document.createElementNS("http://www.w3.org/2000/svg",tag); for(const [k,v] of Object.entries(attrs||{})) e.setAttribute(k,v); kids.forEach(c=>e.append(c)); return e; }
+function niceMax(v){ if(v<=0) return 1; const p=Math.pow(10,Math.floor(Math.log10(v))); for(const m of [1,2,2.5,5,10]) if(v<=m*p) return m*p; return 10*p; }
+function fmtT(t,long){ const d=new Date(t*1000); const hm=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}); return long? d.toLocaleDateString([],{day:"2-digit",month:"2-digit"})+" "+hm : hm; }
+
+// series: [{key,label,color,fmt}], o: {max, fmt}
+function chart(title, pts, series, o){
+  o=o||{};
+  const box=h("div",{class:"card"},h("h2",{},title));
+  if(!pts||pts.length<2){ box.append(h("div",{class:"hint"},"Данные накапливаются: график появится через минуту-две.")); return box; }
+  box.append(h("div",{class:"legend"},series.map(s=>h("span",{},h("i",{style:"background:"+s.color}),s.label))));
+  const W=560,H=150,L=66,R=6,T=8,B=20, long=(pts[pts.length-1].t-pts[0].t)>26*3600;
+  let max=o.max||niceMax(Math.max(...pts.map(p=>Math.max(...series.map(s=>p[s.key]||0)))));
+  const t0=pts[0].t,t1=pts[pts.length-1].t||t0+1, X=t=>L+(W-L-R)*(t-t0)/Math.max(1,t1-t0), Y=v=>T+(H-T-B)*(1-Math.min(v,max)/max);
+  const svg=sv("svg",{class:"chart",viewBox:"0 0 "+W+" "+H});
+  for(let i=0;i<=2;i++){ const v=max*i/2,y=Y(v); svg.append(sv("line",{class:"gl",x1:L,x2:W-R,y1:y,y2:y})); const tx=sv("text",{x:L-5,y:y+3,"text-anchor":"end"}); tx.textContent=(o.fmt||(x=>Math.round(x)))(v); svg.append(tx); }
+  for(let i=0;i<=3;i++){ const t=t0+(t1-t0)*i/3, tx=sv("text",{x:X(t),y:H-5,"text-anchor":i===0?"start":i===3?"end":"middle"}); tx.textContent=fmtT(t,long); svg.append(tx); }
+  series.forEach(s=>{
+    const d=pts.map((p,i)=>(i?"L":"M")+X(p.t).toFixed(1)+" "+Y(p[s.key]||0).toFixed(1)).join(" ");
+    svg.append(sv("path",{d:d+" L"+X(t1)+" "+Y(0)+" L"+X(t0)+" "+Y(0)+"Z",fill:s.color,opacity:".10"}));
+    svg.append(sv("path",{d,fill:"none",stroke:s.color,"stroke-width":"1.6","stroke-linejoin":"round"}));
+  });
+  const vl=sv("line",{x1:0,x2:0,y1:T,y2:H-B,stroke:"var(--muted)","stroke-width":"1",style:"display:none"}); svg.append(vl);
+  const tip=h("div",{class:"tip"}), wrap=h("div",{class:"chartw"},svg,tip);
+  svg.addEventListener("mousemove",e=>{ const r=svg.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*W; let best=0,bd=1e18; pts.forEach((p,i)=>{ const dd=Math.abs(X(p.t)-x); if(dd<bd){bd=dd;best=i;} }); const p=pts[best];
+    vl.setAttribute("x1",X(p.t)); vl.setAttribute("x2",X(p.t)); vl.style.display="";
+    tip.replaceChildren(h("div",{},fmtT(p.t,true)),...series.map(s=>h("div",{},s.label+": "+(s.fmt||o.fmt||(v=>v.toFixed(1)))(p[s.key]||0))));
+    tip.style.display="block"; const left=Math.min(Math.max(0,X(p.t)/W*r.width-60),r.width-130); tip.style.left=left+"px"; });
+  svg.addEventListener("mouseleave",()=>{ vl.style.display="none"; tip.style.display="none"; });
+  box.append(wrap); return box;
+}
+
+function vServer(){
+  if(!STAT) return h("div",{class:"hint"},"загрузка…");
+  const S=STAT.sys, P=(HIST&&HIST.points)||[];
+  const pc=v=>(v||0).toFixed(1)+" %";
+  const cls=v=>v>=90?"bad":v>=75?"warn":"";
+  return h("div",{},
+    STAT.gateway_error?h("div",{class:"card"},h("span",{class:"bad"},"Шлюз не отдаёт статистику: "+STAT.gateway_error)):null,
+    h("div",{class:"grid"},
+      card("Процессор",pc(S.cpu)+" · "+STAT.static.cpus+" яд.",cls(S.cpu)),
+      card("Нагрузка (1 мин)",(S.load1||0).toFixed(2)),
+      card("Память",fmtBytes(S.mem_used)+" из "+fmtBytes(S.mem_total)+" ("+pc(S.mem)+")",cls(S.mem)),
+      card("Диск",fmtBytes(S.disk_used)+" из "+fmtBytes(S.disk_total)+" ("+pc(S.disk)+")",cls(S.disk)),
+      card("Сеть сейчас","↓ "+fmtBits(S.down)+" ↑ "+fmtBits(S.up)),
+      card("Всего через шлюз","↓ "+fmtBytes(STAT.down_total)+" ↑ "+fmtBytes(STAT.up_total)),
+      card("Подключений / онлайн",S.conns+" / "+S.users),
+      card("Сервер работает",fmtDur(STAT.static.uptime_sec))),
+    h("div",{class:"row",style:"margin-bottom:12px"},h("span",{class:"muted"},"Период"),
+      ["1h","6h","24h","7d"].map(r=>h("button",{class:"b "+(r===RANGE?"":"s"),onclick:()=>{RANGE=r;load();}},({"1h":"1 час","6h":"6 часов","24h":"24 часа","7d":"7 дней"})[r]))),
+    h("div",{class:"cgrid"},
+      chart("Процессор, %",P,[{key:"cpu",label:"загрузка",color:"var(--c1)"}],{max:100,fmt:v=>Math.round(v)+"%"}),
+      chart("Память, %",P,[{key:"mem",label:"занято",color:"var(--c2)"}],{max:100,fmt:v=>Math.round(v)+"%"}),
+      chart("Сеть клиентов",P,[{key:"down",label:"к клиентам ↓",color:"var(--c1)",fmt:fmtBits},{key:"up",label:"от клиентов ↑",color:"var(--c3)",fmt:fmtBits}],{fmt:fmtBits}),
+      chart("Подключения и пользователи онлайн",P,[{key:"conns",label:"подключения",color:"var(--c2)",fmt:v=>Math.round(v)},{key:"users",label:"пользователи онлайн",color:"var(--c1)",fmt:v=>Math.round(v)}],{fmt:v=>Math.round(v)}),
+      chart("Диск, %",P,[{key:"disk",label:"занято",color:"var(--c3)"}],{max:100,fmt:v=>Math.round(v)+"%"}),
+      chart("Нагрузка (load average, 1 мин)",P,[{key:"load1",label:"load",color:"var(--c1)",fmt:v=>v.toFixed(2)}],{fmt:v=>v.toFixed(1)})),
+    h("div",{class:"hint"},"Процессор, память и диск показывают весь сервер. «Сеть клиентов» это байты, прошедшие через шлюз от пользователей и к ним (без трафика самих проверок узлов). История сохраняется в базе, 7 дней доступны в графике."));
+}
+
+function userBadge(u){ return h("span",{},h("span",{class:"dotc "+(u.active?"act":u.online?"on":"")}),u.active?"передаёт":u.online?"онлайн":"не в сети"); }
+function vClients(){
+  if(!STAT) return h("div",{class:"hint"},"загрузка…");
+  const U=STAT.users, on=U.filter(u=>u.online).length, act=U.filter(u=>u.active).length;
+  const sum=k=>U.reduce((a,u)=>a+(u[k]||0),0);
+  const tr=(u,named)=>h("tr",{},
+    h("td",{},userBadge(u)),
+    h("td",{},h("div",{},named?u.name:(u.label||u.name),u.kind==="wg"?h("span",{class:"chip",style:"margin:0 0 0 6px;padding:1px 7px;font-size:11px"},"WireGuard"):null),u.enabled===false&&named?h("div",{class:"muted"},u.removed?"удалён":"отключён"):null),
+    h("td",{},u.online||u.up_bps||u.down_bps?h("div",{},"↓ "+fmtBits(u.down_bps),h("br"),"↑ "+fmtBits(u.up_bps)):h("span",{class:"muted"},"—")),
+    h("td",{},u.conns||"—"),
+    h("td",{class:"mono"},u.ips&&u.ips.length?u.ips.join(", "):(u.last_ip||"—")),
+    h("td",{},"↓ "+fmtBytes(u.h24_down),h("br"),"↑ "+fmtBytes(u.h24_up)),
+    h("td",{},"↓ "+fmtBytes(u.d7_down),h("br"),"↑ "+fmtBytes(u.d7_up)),
+    h("td",{},"↓ "+fmtBytes(u.d30_down),h("br"),"↑ "+fmtBytes(u.d30_up)),
+    h("td",{},"↓ "+fmtBytes(u.all_down),h("br"),"↑ "+fmtBytes(u.all_up)),
+    h("td",{},named?fmtAgo(u.last_seen):"—"),
+    h("td",{},named?h("div",{},u.errors?h("span",{class:"warn",title:(u.err_msg||"")+"\n"+fmtAgo(u.last_err)},u.errors+" ош."):h("span",{class:"muted"},"нет"),
+      " ",userDiagnostics(u.name)):null));
+  const head=()=>h("tr",{},["","Пользователь","Сейчас","Подключ.","Адреса","24 часа","7 дней","30 дней","Всего","Был в сети","Ошибки"].map(t=>h("th",{},t)));
+  return h("div",{},
+    STAT.gateway_error?h("div",{class:"card"},h("span",{class:"bad"},"Шлюз не отдаёт статистику: "+STAT.gateway_error)):null,
+    h("div",{class:"grid"},
+      card("Онлайн сейчас",on+" из "+U.filter(u=>u.enabled).length,on?"ok":""),
+      card("Передают данные",act),
+      card("Трафик за 24 часа","↓ "+fmtBytes(sum("h24_down"))+" ↑ "+fmtBytes(sum("h24_up"))),
+      card("Трафик за 30 дней","↓ "+fmtBytes(sum("d30_down"))+" ↑ "+fmtBytes(sum("d30_up")))),
+    h("div",{class:"card tw"},h("h2",{},"Пользователи"),
+      U.length?h("table",{},head(),U.map(u=>tr(u,true))):h("div",{class:"hint"},"Пока нет данных. Появятся, когда кто-нибудь подключится.")),
+    h("div",{class:"card tw"},h("h2",{},"Активные соединения"),
+      STAT.sessions.length?h("table",{},h("tr",{},["Пользователь","Адрес клиента","Длится","Скачал ↓","Отправил ↑","Без данных"].map(t=>h("th",{},t))),
+        STAT.sessions.slice(-200).reverse().map(se=>h("tr",{},h("td",{},se.user||h("span",{class:"muted"},"определяется…")),h("td",{class:"mono"},se.ip),h("td",{},fmtDur((Date.now()-new Date(se.since))/1000)),h("td",{},fmtBytes(se.down)),h("td",{},fmtBytes(se.up)),h("td",{},se.idle_sec>=5?fmtDur(se.idle_sec):"—")))):h("div",{class:"hint"},"Сейчас нет открытых соединений.")),
+    STAT.other.length||STAT.invalid.length?h("div",{class:"card tw"},h("h2",{},"Не опознанные подключения"),
+      h("div",{class:"hint"},"«Не прошли проверку Reality» это клиенты с неверными ключами, short id или отпечатком TLS, а также сканеры из интернета. Если здесь постоянно один и тот же адрес и это ваш телефон, проверьте в профиле Public Key, Short ID и Fingerprint (для свежих клиентов Xray ставьте ios)."),
+      STAT.other.length?h("table",{},head(),STAT.other.map(u=>tr(u,false))):null,
+      STAT.invalid.length?h("table",{style:"margin-top:10px"},h("tr",{},["Адрес","Попыток","Последняя"].map(t=>h("th",{},t))),
+        STAT.invalid.slice(0,20).map(i=>h("tr",{},h("td",{class:"mono"},i.ip),h("td",{},i.count),h("td",{},fmtAgo(new Date(i.last).getTime()/1000))))):null):null,
+    h("div",{class:"hint"},"Учитывается только объём данных. Какие сайты открывают пользователи, не сохраняется и не показывается."));
+}
+
+// ---------------------------------------------------------------- console
+function vConsole(){
+  const pre=h("div",{id:"con"});
+  const src=h("select",{style:"width:auto",onchange:e=>{CON.src=e.target.value;usel.style.display=CON.src==="user"?"":"none";CON.after=0;CON.epoch=0;CON.lines=[];drawCon();pollCon();}},
+    [["controller","Контроллер"],["gateway","Шлюз (sing-box)"],["user","Ошибки пользователя"]].map(([v,t])=>h("option",{value:v,selected:v===CON.src},t)));
+  const usel=h("select",{style:"width:auto;"+(CON.src==="user"?"":"display:none"),onchange:e=>{CON.user=e.target.value;CON.after=0;CON.epoch=0;CON.lines=[];drawCon();pollCon();}});
+  const fillUsers=()=>usel.replaceChildren(...(CON.users||[]).map(n=>h("option",{value:n,selected:n===CON.user},n)));
+  if(CON.users) fillUsers(); else api("GET","/api/users").then(us=>{ CON.users=us.map(u=>u.name); if(!CON.user&&CON.users.length) CON.user=CON.users[0]; fillUsers(); if(CON.src==="user"){CON.after=0;CON.epoch=0;CON.lines=[];pollCon();} }).catch(()=>{});
+  if(!CON.user&&CON.users&&CON.users.length) CON.user=CON.users[0];
+  const flt=h("input",{class:"grow",placeholder:"фильтр по тексту",value:CON.filter,oninput:e=>{CON.filter=e.target.value;drawCon();}});
+  const fol=h("input",{type:"checkbox",style:"width:auto",checked:CON.follow,onchange:e=>{CON.follow=e.target.checked;if(CON.follow) drawCon();}});
+  setTimeout(()=>{drawCon();pollCon();},0);
+  return h("div",{},
+    h("div",{class:"row",style:"margin-bottom:10px"},src,usel,flt,h("label",{class:"row"},fol,"прокручивать"),
+      h("button",{class:"b s",onclick:()=>{CON.lines=[];drawCon();}},"Очистить экран"),
+      h("button",{class:"b s",onclick:()=>{ const b=new Blob([CON.lines.map(l=>new Date(l.t).toISOString()+" "+l.text).join("\n")],{type:"text/plain"}); const a=h("a",{href:URL.createObjectURL(b),download:"console-"+CON.src+".txt"}); a.click(); }},"Скачать")),
+    pre,
+    h("div",{class:"hint"},"Контроллер: проверки, подписки, переключения. Шлюз: предупреждения и ошибки sing-box, запуск и смена конфигураций. Ошибки пользователя: что не удалось открыть этому клиенту и какие адреса заблокировали правила (хранится последние 300 событий, с момента запуска шлюза); обычные соединения не записываются. Обновляется каждые 2 секунды, хранятся последние 3000 строк."));
+}
+function lineCls(t){ return /\b(ERROR|FATAL|PANIC|panic|failed|ошибк)/i.test(t)?"e":/\bWARN/.test(t)?"w":""; }
+function drawCon(){
+  const el=$("#con"); if(!el) return;
+  const q=CON.filter.toLowerCase();
+  const rows=CON.lines.filter(l=>!q||l.text.toLowerCase().includes(q)).slice(-1200);
+  const stick=CON.follow||(el.scrollTop+el.clientHeight>=el.scrollHeight-30);
+  el.replaceChildren(...rows.map(l=>h("div",{class:lineCls(l.text)},l.text)));
+  if(stick) el.scrollTop=el.scrollHeight;
+}
+async function pollCon(){
+  if(TAB!=="console"||pollCon.busy) return; pollCon.busy=true;
+  try{
+    if(CON.src==="user"&&!CON.user){ drawCon(); return; }
+    const uq=CON.src==="user"?"&user="+encodeURIComponent(CON.user):"";
+    const pg=await api("GET","/api/logs?src="+CON.src+uq+"&after="+CON.after+"&limit=1000");
+    if(pg.epoch!==CON.epoch){ CON.epoch=pg.epoch; CON.lines=[]; CON.after=0; if(pg.last>0&&pg.lines.length===0){ const full=await api("GET","/api/logs?src="+CON.src+uq+"&after=0&limit=1000"); pg.lines=full.lines; } }
+    if(pg.lines.length){ CON.lines=CON.lines.concat(pg.lines).slice(-3000); }
+    CON.after=pg.last; drawCon();
+  }catch(e){ const el=$("#con"); if(el&&!CON.lines.length) el.textContent="Не удалось получить логи: "+e.message; }
+  finally{ pollCon.busy=false; }
+}
+
+
+VIEWS.server=vServer; VIEWS.clients=vClients; VIEWS.console=vConsole; VIEWS.backup=vBackup; VIEWS.wg=vWG;
+
+function start(){ readHash(); $("#login").classList.add("hidden"); $("#app").classList.remove("hidden"); load(); clearInterval(start.t); start.t=setInterval(()=>{ const a=document.activeElement; if(a&&["INPUT","TEXTAREA","SELECT"].includes(a.tagName)) return; if(TAB==="overview"||TAB==="nodes") load(); },15000);
+  clearInterval(start.s); start.s=setInterval(()=>{ const a=document.activeElement; if(a&&["INPUT","TEXTAREA","SELECT"].includes(a.tagName)) return; if(TAB==="server"||TAB==="clients") load(); },5000);
+  clearInterval(start.c); start.c=setInterval(pollCon,2000); }
+previewViews();
+TOKEN="local-demo";
+start();
+</script>
+</body>
+</html>

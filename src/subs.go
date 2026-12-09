@@ -50,7 +50,7 @@ func fetchSub(ctx context.Context, rawURL, ua string) (string, error) {
 			return "", err
 		}
 		req.Header.Set("User-Agent", ua)
-		resp, err := cl.Do(req)
+		resp, err := sendHTTP(cl, req)
 		if err != nil {
 			last = scrubErr(err)
 			continue

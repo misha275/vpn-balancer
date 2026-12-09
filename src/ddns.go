@@ -46,7 +46,7 @@ func (d *DDNS) publicIP(ctx context.Context) (string, error) {
 	var last error
 	for _, u := range d.ipURLs {
 		req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
-		resp, err := d.hc.Do(req)
+		resp, err := sendHTTP(d.hc, req)
 		if err != nil {
 			last = err
 			continue
@@ -82,7 +82,7 @@ func (d *DDNS) call(ctx context.Context, method, path string, body any, out any)
 	}
 	req.Header.Set("Authorization", "Bearer "+d.cfg.CloudflareToken)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := d.hc.Do(req)
+	resp, err := sendHTTP(d.hc, req)
 	if err != nil {
 		return errors.New(scrubErr(err).Error())
 	}

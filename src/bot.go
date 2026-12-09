@@ -93,7 +93,7 @@ func (b *Bot) call(ctx context.Context, method string, in, out any) error {
 		return scrubErr(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := b.client.Do(req)
+	resp, err := sendHTTP(b.client, req)
 	if err != nil {
 		return scrubErr(err)
 	}

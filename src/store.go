@@ -489,13 +489,17 @@ func (s *Store) TrafficSummary(ctx context.Context) (map[string]*TrafficSum, err
 }
 
 func (s *Store) InsertMetric(ctx context.Context, m SysSample) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO metrics(ts,cpu,mem,disk,load1,up,down,conns,users) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
-		ON CONFLICT (ts) DO NOTHING`, time.Unix(m.T, 0), m.CPU, m.Mem, m.Disk, m.Load1, m.Up, m.Down, m.Conns, m.Users)
+	additional, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	_, err = s.pool.Exec(ctx, `INSERT INTO metrics(ts,cpu,mem,disk,load1,up,down,conns,users,overview) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		ON CONFLICT (ts) DO NOTHING`, time.Unix(m.T, 0), m.CPU, m.Mem, m.Disk, m.Load1, m.Up, m.Down, m.Conns, m.Users, additional)
 	return err
 }
 
 func (s *Store) LoadMetrics(ctx context.Context, since time.Time) ([]SysSample, error) {
-	rows, err := s.pool.Query(ctx, `SELECT ts,cpu,mem,disk,load1,up,down,conns,users FROM metrics WHERE ts >= $1 ORDER BY ts`, since)
+	rows, err := s.pool.Query(ctx, `SELECT ts,cpu,mem,disk,load1,up,down,conns,users,overview FROM metrics WHERE ts >= $1 ORDER BY ts`, since)
 	if err != nil {
 		return nil, err
 	}
@@ -504,8 +508,14 @@ func (s *Store) LoadMetrics(ctx context.Context, since time.Time) ([]SysSample, 
 	for rows.Next() {
 		var ts time.Time
 		var m SysSample
-		if err := rows.Scan(&ts, &m.CPU, &m.Mem, &m.Disk, &m.Load1, &m.Up, &m.Down, &m.Conns, &m.Users); err != nil {
+		var additional []byte
+		if err := rows.Scan(&ts, &m.CPU, &m.Mem, &m.Disk, &m.Load1, &m.Up, &m.Down, &m.Conns, &m.Users, &additional); err != nil {
 			return nil, err
+		}
+		if len(additional) > 0 {
+			if err := json.Unmarshal(additional, &m); err != nil {
+				return nil, err
+			}
 		}
 		m.T = ts.Unix()
 		out = append(out, m)

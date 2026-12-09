@@ -12,19 +12,29 @@ import (
 // SysSample is one measurement of the machine. In a container /proc/stat, /proc/meminfo and /proc/uptime
 // describe the whole host, and the root file system reports the disk of the host.
 type SysSample struct {
-	T         int64   `json:"t"` // unix seconds
-	CPU       float64 `json:"cpu"`
-	Mem       float64 `json:"mem"`
-	Disk      float64 `json:"disk"`
-	Load1     float64 `json:"load1"`
-	Up        float64 `json:"up"`   // bytes/s from clients to the gateway
-	Down      float64 `json:"down"` // bytes/s from the gateway to clients
-	Conns     int     `json:"conns"`
-	Users     int     `json:"users"` // users online now
-	MemUsed   uint64  `json:"mem_used"`
-	MemTotal  uint64  `json:"mem_total"`
-	DiskUsed  uint64  `json:"disk_used"`
-	DiskTotal uint64  `json:"disk_total"`
+	HostRead      float64 `json:"host_read"`
+	HostWrite     float64 `json:"host_write"`
+	ProcessCPU    float64 `json:"process_cpu"`
+	ProcessMemory float64 `json:"process_memory"`
+	ProcessRead   float64 `json:"process_read"`
+	ProcessWrite  float64 `json:"process_write"`
+	NetRX         float64 `json:"net_rx"`
+	NetTX         float64 `json:"net_tx"`
+	HTTPReceived  float64 `json:"http_received"`
+	HTTPSent      float64 `json:"http_sent"`
+	T             int64   `json:"t"` // unix seconds
+	CPU           float64 `json:"cpu"`
+	Mem           float64 `json:"mem"`
+	Disk          float64 `json:"disk"`
+	Load1         float64 `json:"load1"`
+	Up            float64 `json:"up"`   // bytes/s from clients to the gateway
+	Down          float64 `json:"down"` // bytes/s from the gateway to clients
+	Conns         int     `json:"conns"`
+	Users         int     `json:"users"` // users online now
+	MemUsed       uint64  `json:"mem_used"`
+	MemTotal      uint64  `json:"mem_total"`
+	DiskUsed      uint64  `json:"disk_used"`
+	DiskTotal     uint64  `json:"disk_total"`
 }
 
 type cpuTimes struct{ total, idle uint64 }

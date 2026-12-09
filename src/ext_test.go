@@ -119,10 +119,10 @@ func TestExternalSourcesAndCategories(t *testing.T) {
 
 	// subscription contents
 	_, la, ok := ix.lines(cfg, ann, "a")
-	if !ok || len(la) != 5 { // 3 balancers + 2 servers of the source through the gateway
+	if !ok || len(la) != 7 { // 5 balancers + 2 servers of the source through the gateway
 		t.Fatalf("lines a: %d %v", len(la), la)
 	}
-	for _, l := range la[3:] {
+	for _, l := range la[5:] {
 		if !strings.Contains(l, "gw.example.com") || strings.Contains(l, "ext-") {
 			t.Errorf("a server in the via mode goes through the gateway, its address stays hidden: %s", l)
 		}
@@ -161,7 +161,7 @@ func TestExternalSourcesAndCategories(t *testing.T) {
 		t.Errorf("source switched to direct: %v", v)
 	}
 	_, la, _ = ix.lines(cfg, ann, "a")
-	if len(la) != 5 || !strings.Contains(la[3], "ext-a.example.com") {
+	if len(la) != 7 || !strings.Contains(la[5], "ext-a.example.com") {
 		t.Errorf("direct servers are given as links: %v", la)
 	}
 	// deleting the source takes the servers with it
@@ -169,7 +169,7 @@ func TestExternalSourcesAndCategories(t *testing.T) {
 		t.Fatal(err)
 	}
 	ix, _ = st.LoadSubIndex(ctx, cfg)
-	if _, la, _ = ix.lines(cfg, ann, "a"); len(la) != 3 {
+	if _, la, _ = ix.lines(cfg, ann, "a"); len(la) != 5 {
 		t.Errorf("after deleting: %v", la)
 	}
 }

@@ -96,7 +96,7 @@ func TestBuildConfigModes(t *testing.T) {
 			defaults[ob["tag"].(string)] = ob["default"].(string)
 		}
 	}
-	if len(defaults) != 8 || defaults["proxy-ping"] != nodes[1].Tag() || defaults["proxy"] != nodes[0].Tag() || defaults["proxy-speed"] != nodes[0].Tag() {
+	if len(defaults) != 10 || defaults["proxy-ping"] != nodes[1].Tag() || defaults["proxy"] != nodes[0].Tag() || defaults["proxy-speed"] != nodes[0].Tag() {
 		t.Fatalf("selectors: %v", defaults)
 	}
 	// every mode has its own copy of the rules, in the same order, before the common ones; "proxy" rules lead to its own selector
@@ -429,7 +429,7 @@ func modesSubCfg() *Config {
 func TestUserViewHasModesAndSubscriptions(t *testing.T) {
 	cfg := modesSubCfg()
 	v := newUserView(cfg, User{Name: "bob", UUID: testUUID, Enabled: true, SubToken: "tok"})
-	if len(v.Modes) != 3 || v.Modes[0].Kind != "current" || v.Modes[1].Kind != "speed" || v.Modes[2].Kind != "ping" {
+	if len(v.Modes) != 5 || v.Modes[0].Kind != "current" || v.Modes[1].Kind != "speed" || v.Modes[2].Kind != "ping" {
 		t.Fatalf("modes: %+v", v.Modes)
 	}
 	if v.Gateway != v.Modes[0].Link {
