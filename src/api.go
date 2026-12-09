@@ -135,6 +135,9 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	sw, _ := a.store.RecentSwitches(ctx, 20)
 	doc := map[string]any{"snapshot": a.chk.Snapshot(), "switches": sw, "ready": a.core.Ready(), "role": a.cfg.Role}
+	if publicURL := a.cfg.siteBaseURL(); publicURL != "" {
+		doc["public_url"] = publicURL
+	}
 	if gs, err := a.core.GatewayState(); err == nil {
 		doc["gateway"] = gs
 	} else {

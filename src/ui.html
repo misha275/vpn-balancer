@@ -457,6 +457,26 @@ function userState(u){ // [text, class, key]
 function fmtDay(ts){ return ts?new Date(ts*1000).toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"2-digit"}):"—"; }
 function poolMode(m){ return m&&(m==="u"||m.startsWith("u-")); }
 function quick(label,fn){ return h("button",{class:"b s",onclick:fn},label); }
+let overviewLinkUser="";
+function overviewLinks(){
+  const people=USERS.filter(u=>u.enabled&&!u.block_kind&&(!u.expires||u.expires*1000>Date.now())&&u.subscription&&(u.subs||[]).length);
+  if(!DATA.public_url&&!people.length) return null;
+  const select=h("select",{"aria-label":"Пользователь",class:"grow"},h("option",{value:""},"Выберите пользователя"),
+    people.map(u=>h("option",{value:u.name},u.nick+" · №"+u.id)));
+  const link=h("div",{class:"row","aria-live":"polite"});
+  const show=()=>{
+    overviewLinkUser=select.value;
+    const user=people.find(u=>u.name===overviewLinkUser);
+    link.replaceChildren();
+    if(user) link.append(h("code",{class:"mono grow"},user.subscription),copyBtn(user.subscription));
+  };
+  select.value=people.some(u=>u.name===overviewLinkUser)?overviewLinkUser:"";
+  select.onchange=show;
+  show();
+  return h("div",{class:"card"},h("h2",{},"Ссылки для пользователей"),
+    DATA.public_url?h("div",{class:"row"},h("span",{},"Личный кабинет"),h("a",{class:"mono grow",href:DATA.public_url,target:"_blank",rel:"noopener"},DATA.public_url),copyBtn(DATA.public_url)):null,
+    people.length?h("div",{},h("label",{class:"row"},h("span",{},"Личная подписка"),select),link):null);
+}
 VIEWS.overview=function(){
   const s=DATA.snapshot, nodes=s.nodes||[];
   const alive=nodes.filter(n=>n.score>0&&n.allowed).length, excl=nodes.filter(n=>!n.allowed&&!n.exclusion).length;
@@ -479,6 +499,7 @@ VIEWS.overview=function(){
       card("Платежей ждут подтверждения",pend,pend?"warn":"")),
     h("div",{class:"row",style:"margin-bottom:14px"},
       quick("Пользователи →",()=>go("users","people")),quick("Платежи →",()=>go("users","payments")),quick("Канал пользователей →",()=>go("channel")),quick("Серверы →",()=>go("servers"))),
+    overviewLinks(),
     h("div",{class:"card"},h("h2",{},"Канал пользователей"),
       h("div",{class:"grid",style:"margin-bottom:0"},
         usrModes.length?usrModes.map(m=>card("Балансировщик: "+m.title.replace(/^пользователи:\s*/i,""),m.node||"нет",m.node?"":"bad")):card("Балансировщик","канал работает на пуле админов","muted"),

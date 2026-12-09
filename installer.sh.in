@@ -1,0 +1,692 @@
+#!/usr/bin/env bash
+# Установщик VPN-балансировщика @VPNB_VERSION@ (Go + sing-box + PostgreSQL, один шлюз VLESS+Reality).
+# Самораспаковывающийся: код проекта лежит внутри этого файла.
+#
+#   sudo bash install.sh                  установка (спросит только самое нужное)
+#   sudo bash install.sh -y --sub URL     без вопросов
+#   sudo bash install.sh update           обновить код, сохранив настройки и данные
+#   sudo bash install.sh status           состояние
+#   sudo bash install.sh uninstall        остановить и удалить контейнеры (--purge: и данные)
+#   bash install.sh extract ПАПКА         только распаковать проект
+#
+# Режимы (--mode):
+#   default        балансировщик + панель (как раньше)                           /opt/vpn-balancer   команда vpnb
+#   panel          только панель: пользователи, группы, сайт, форум, сеть серверов /opt/vpn-panel      команда vpnb-panel
+#   balancer-only  только балансировщик: пользователей берёт из панели            /opt/vpn-balancer   команда vpnb
+#                  (нужны --panel-url и --panel-token из вкладки «Сеть» панели)
+#   end-node       конечный сервер с протоколами на выбор, без балансировки        /opt/vpn-endnode    команда vpnb-node
+#                  (--panel-url, --panel-token, --inbounds vless-reality,hysteria2:8443,trojan ...)
+#   wg             WireGuard-узел: устройства дома -> сервер -> выбранный сервер подписки   /opt/vpn-wg   команда vpnb-wg
+#                  (--sub АДРЕС, --server ИМЯ, --lan 192.168.0.0/24, --wg-port 51820)
+#
+# Параметры установки:
+#   --mode РЕЖИМ      default | wg | end-node | balancer-only | panel
+#   --panel-url URL --panel-token T   адрес панели и токен сервера (balancer-only, end-node); --insecure: не проверять сертификат панели
+#   --inbounds СПИСОК протоколы конечного сервера: vless-reality, vless-tls, vless-ws, vless-grpc, trojan, trojan-ws, vmess-ws, shadowsocks, hysteria2, tuic
+#   --tls РЕЖИМ       сертификат конечного сервера: self-signed (по умолчанию) | acme
+#   --name ИМЯ        имя сервера в панели и в подписках
+#   --dir ПУТЬ        куда ставить (по умолчанию зависит от режима, см. выше)
+#   --domain ДОМЕН    основной домен сервера: на нём строятся все ссылки, подписки и сайт (по умолчанию nvrk.ytc-srv.org).
+#                     Запись A этого домена должна указывать на IP сервера. Голые IP в ссылки не попадают.
+#   --host ДОМЕН      то же самое (прежнее имя параметра)
+#   --sub URL         адрес подписки провайдера (можно несколько раз)
+#   --user ИМЯ        имя первого пользователя (по умолчанию admin)
+#   --port N          порт шлюза (по умолчанию 443)
+#   --sub-server      включить выдачу личных подписок пользователям на порту 8081
+#   --tg-token T --tg-chat ID   алерты в Telegram
+#   --log             показывать весь вывод (сборка образов, установка пакетов) вместо анимации; лог в любом случае пишется в файл
+#   -y, --yes         не задавать вопросов
+#   update --gateway  при обновлении заново поднять и шлюз (нужно только если изменился шлюз или sing-box; на 2-5 с обрывает соединения)
+set -uo pipefail
+
+VPNB_VERSION="@VPNB_VERSION@"
+SINGBOX_IMAGE="ghcr.io/sagernet/sing-box:v1.11.4"
+DIR=/opt/vpn-balancer; HOST=""; DEFDOMAIN="nvrk.ytc-srv.org"; SUBS=(); FIRSTUSER=admin; GWPORT=443; SUBSRV=0; TGT=""; TGC=""; YES=0
+LOGMODE=0; LOG=""; T_START=$SECONDS
+CMD=install; PURGE=0; EXTRACT_TO=""; UPD_GW=0
+MODE=""; DIR_SET=0; PANEL_URL=""; PANEL_TOKEN=""; INSECURE=0; INBOUNDS="vless-reality"; LAN="192.168.0.0/24"; WGPORT=51820; SRVNAME=""; NODENAME=""; TLSMODE="self-signed"
+
+c_ok=$'\e[32m'; c_err=$'\e[31m'; c_warn=$'\e[33m'; c_b=$'\e[1m'; c_0=$'\e[0m'
+# Вывод в лог без цветов.
+logline() { [ -n "$LOG" ] && printf '%s\n' "$*" >>"$LOG" 2>/dev/null; return 0; }
+say()  { echo "${c_b}==>${c_0} $*"; logline "==> $*"; }
+ok()   { echo "${c_ok}OK${c_0}  $*"; logline "OK  $*"; }
+warn() { echo "${c_warn}!!${c_0}  $*"; logline "!!  $*"; }
+die()  { printf '%s' "${CR:-}"; echo "${c_err}ОШИБКА:${c_0} $*" >&2; logline "ОШИБКА: $*"; [ -n "$LOG" ] && echo "Полный лог установки: $LOG" >&2; exit 1; }
+
+# ---------- анимация ----------
+# step ТИП "заголовок" команда...  : долгий шаг. Обычный режим: крутящиеся точки, название, время (для сборки образов ещё
+# и полоса прогресса); по окончании зелёная галочка или красный крестик, а при ошибке последние строки вывода.
+# С --log (или без терминала) идёт полный вывод. ТИП: build (полоса по ходу сборки BuildKit) или none.
+if [[ "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" == *[Uu][Tt][Ff]* ]]; then
+  SP_FR=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏); G_OK="✔"; G_BAD="✘"; B_ON="█"; B_OFF="░"
+else
+  SP_FR=('|' '/' '-' '\\'); G_OK="+"; G_BAD="x"; B_ON="#"; B_OFF="-"
+fi
+ANIM=0; CR=""; [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && { ANIM=1; CR=$'\r\e[K'; }
+fmt_time() { printf '%d:%02d' $(($1 / 60)) $(($1 % 60)); }
+
+# bar ГОТОВО ВСЕГО : полоса из 24 клеток
+bar() {
+  local done=$1 total=$2 w=24 f i out=""
+  [ "$total" -lt 1 ] && total=1
+  [ "$done" -gt "$total" ] && done=$total
+  f=$((done * w / total))
+  for ((i = 0; i < w; i++)); do [ $i -lt $f ] && out+=$B_ON || out+=$B_OFF; done
+  printf '[%s] %3d%%' "$out" $((done * 100 / total))
+}
+
+# прогресс сборки по выводу BuildKit: сколько вершин началось и сколько завершено
+build_progress() { # $1 = файл лога, $2 = смещение
+  local started finished total
+  started=$(tail -c +"$(($2 + 1))" "$1" | grep -cE '^#[0-9]+ \[') || started=0
+  finished=$(tail -c +"$(($2 + 1))" "$1" | grep -cE '^#[0-9]+ (DONE|CACHED)') || finished=0
+  total=$((started + 4)); [ $total -lt 16 ] && total=16
+  # завершённых не больше начатых + служебных
+  [ $finished -gt $((total - 1)) ] && finished=$((total - 1))
+  bar "$finished" "$total"
+}
+
+step() {
+  local kind=$1 title=$2; shift 2
+  local off rc t0=$SECONDS pid i=0 line
+  off=$(wc -c <"${LOG:-/dev/null}" 2>/dev/null || echo 0)
+  logline "=== $title"
+  if [ $LOGMODE = 1 ] || [ $ANIM = 0 ]; then
+    say "$title"
+    "$@" 2>&1 | tee -a "${LOG:-/dev/null}"; rc=${PIPESTATUS[0]}
+  else
+    "$@" >>"$LOG" 2>&1 &
+    pid=$!
+    printf '\e[?25l'
+    while kill -0 $pid 2>/dev/null; do
+      line="${c_b}${SP_FR[$((i % ${#SP_FR[@]}))]}${c_0} $title"
+      [ "$kind" = build ] && line+="  $(build_progress "$LOG" "$off")"
+      printf '\r\e[K%s  %s' "$line" "$(fmt_time $((SECONDS - t0)))"
+      i=$((i + 1)); sleep 0.1
+    done
+    wait $pid; rc=$?
+    printf '\e[?25h'
+  fi
+  if [ $rc = 0 ]; then
+    printf '%s%s%s%s %s  %s\n' "$CR" "$c_ok" "$G_OK" "$c_0" "$title" "$(fmt_time $((SECONDS - t0)))"
+  else
+    printf '%s%s%s%s %s  %s\n' "$CR" "$c_err" "$G_BAD" "$c_0" "$title" "$(fmt_time $((SECONDS - t0)))"
+    if [ $LOGMODE = 0 ] && [ $ANIM = 1 ]; then
+      echo "${c_warn}--- последние строки вывода (всё в $LOG; повторите с --log, чтобы видеть вывод целиком) ---${c_0}"
+      tail -c +"$((off + 1))" "$LOG" | tail -n 25
+      echo "${c_warn}---${c_0}"
+    fi
+  fi
+  return $rc
+}
+
+# Образ скачивается с повторами.
+pull_img() {
+  local img=$1 i
+  for i in 1 2 3; do
+    echo "docker pull $img (попытка $i из 3)"
+    docker pull "$img" && return 0
+    sleep $((i * 5))
+  done
+  return 1
+}
+
+# Сборка образов, до трёх попыток. Если не отвечает proxy.golang.org, вторая и третья попытки берут модули Go через
+# зеркала (GOPROXY). Базовые образы заранее скачиваются с повторами.
+dbuild_in() { (cd "$DIR" && dbuild "$@"); }
+wait_health() { local i; for i in $(seq 1 60); do curl -sf -m 3 http://127.0.0.1:8080/healthz >/dev/null 2>&1 && return 0; sleep 2; done; return 1; }
+
+PREPULLED=0
+dbuild() {
+  local i rc=1 args=() img
+  if [ $PREPULLED = 0 ]; then
+    PREPULLED=1
+    for img in golang:1.23-alpine alpine:3.20 "$SINGBOX_IMAGE"; do
+      docker image inspect "$img" >/dev/null 2>&1 || pull_img "$img" || echo "не удалось скачать $img заранее, сборка попробует сама"
+    done
+  fi
+  for i in 1 2 3; do
+    args=()
+    [ $i = 2 ] && args=(--build-arg GOPROXY=https://goproxy.io,direct)
+    [ $i = 3 ] && args=(--build-arg GOPROXY=https://goproxy.cn,direct)
+    echo "docker compose build $* (попытка $i из 3${args[*]:+, ${args[*]}})"
+    docker compose build "${args[@]}" "$@"; rc=$?
+    [ $rc = 0 ] && return 0
+    echo "сборка не удалась (код $rc)"
+    [ $i -lt 3 ] && { echo "повторяю через $((i * 10)) с"; sleep $((i * 10)); }
+  done
+  return $rc
+}
+
+payload() { sed '1,/^__ARCHIVE__$/d' "$0" | base64 -d | tar xz -C "$1"; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    install|update|status|uninstall) CMD=$1;;
+    extract) CMD=extract; EXTRACT_TO=${2:-.}; shift;;
+    --dir) DIR=$2; DIR_SET=1; shift;;
+    --log) LOGMODE=1;;
+    --mode) MODE=$2; shift;;
+    --panel-url) PANEL_URL=$2; shift;;
+    --panel-token) PANEL_TOKEN=$2; shift;;
+    --insecure) INSECURE=1;;
+    --inbounds) INBOUNDS=$2; shift;;
+    --lan) LAN=$2; shift;;
+    --wg-port) WGPORT=$2; shift;;
+    --server) SRVNAME=$2; shift;;
+    --name) NODENAME=$2; shift;;
+    --tls) TLSMODE=$2; shift;;
+    --host|--domain) HOST=$2; shift;;
+    --sub) SUBS+=("$2"); shift;;
+    --user) FIRSTUSER=$2; shift;;
+    --port) GWPORT=$2; shift;;
+    --sub-server) SUBSRV=1;;
+    --tg-token) TGT=$2; shift;;
+    --tg-chat) TGC=$2; shift;;
+    --purge) PURGE=1;;
+    --gateway) UPD_GW=1;;
+    -y|--yes) YES=1;;
+    -h|--help) sed -n '2,36p' "$0"; exit 0;;
+    *) die "неизвестный параметр: $1 (см. --help)";;
+  esac; shift
+done
+
+# ---------- режим ----------
+if [ -z "$MODE" ] && [ $DIR_SET = 0 ] && [ "$CMD" != install ] && [ "$CMD" != extract ]; then
+  for d in /opt/vpn-balancer /opt/vpn-panel /opt/vpn-endnode /opt/vpn-wg; do   # status / update / uninstall без --mode: берём то, что установлено
+    if [ -f "$d/.mode" ]; then MODE=$(cat "$d/.mode"); DIR=$d; break; fi
+    if [ -f "$d/config.yaml" ]; then MODE=default; DIR=$d; break; fi
+  done
+fi
+if [ -z "$MODE" ] && [ $DIR_SET = 1 ] && [ -f "$DIR/.mode" ]; then MODE=$(cat "$DIR/.mode"); fi
+[ -n "$MODE" ] || MODE=default
+case "$MODE" in default|wg|end-node|balancer-only|panel) ;; *) die "неизвестный режим: $MODE (есть: default, wg, end-node, balancer-only, panel)";; esac
+if [ $DIR_SET = 0 ] && ! { [ "$CMD" != install ] && [ -f "$DIR/.mode" ]; }; then
+  case "$MODE" in panel) DIR=/opt/vpn-panel;; end-node) DIR=/opt/vpn-endnode;; wg) DIR=/opt/vpn-wg;; *) DIR=/opt/vpn-balancer;; esac
+fi
+case "$MODE" in panel) WRAP=vpnb-panel;; end-node) WRAP=vpnb-node;; wg) WRAP=vpnb-wg;; *) WRAP=vpnb;; esac
+
+if [ "$CMD" = extract ]; then mkdir -p "$EXTRACT_TO" && payload "$EXTRACT_TO" && echo "распаковано в $EXTRACT_TO"; exit $?; fi
+[ "$(id -u)" = 0 ] || die "запустите от root: sudo bash $0"
+
+ask() { # ask "вопрос" "по умолчанию" -> ответ в $REPLY
+  if [ $YES = 1 ] || [ ! -t 0 ]; then REPLY=$2; return; fi
+  read -r -p "$1 [${2}]: " REPLY; REPLY=${REPLY:-$2}
+}
+
+DC() { (cd "$DIR" && docker compose "$@"); }
+# добавить в compose публикацию портов сайта (при обновлении старой установки)
+addsite_ports() {
+  local f="$DIR/docker-compose.yml"
+  grep -q '"8443:8443"' "$f" || sed -i '/^      - "127.0.0.1:8080:8080"$/a\      - "8443:8443"' "$f"
+  if ! grep -qE '^\s*#?\s*- "80:80"' "$f"; then
+    if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]80\$"; then
+      warn "порт 80 на сервере занят: сайт не сможет получить сертификат Let's Encrypt, пока вы его не освободите (добавьте \"80:80\" в docker-compose.yml)"
+    else
+      sed -i '/^      - "127.0.0.1:8080:8080"$/a\      - "80:80"' "$f"
+    fi
+  fi
+  if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then [ "$MODE" != balancer-only ] && { ufw allow 80/tcp >/dev/null; ufw allow 8443/tcp >/dev/null; }; fi
+}
+
+# ---------- status / uninstall ----------
+if [ "$CMD" = status ]; then
+  [ -d "$DIR" ] || die "не установлено в $DIR"
+  DC ps; echo
+  case "$MODE" in
+    end-node) $WRAP inbounds 2>/dev/null; echo; echo "Команды: $WRAP inbounds | add ТИП | del ИМЯ | links | check";;
+    wg) $WRAP status 2>/dev/null; echo; echo "Команды: $WRAP servers | select ИМЯ | peer add|list|config|router ИМЯ";;
+    *) $WRAP status 2>/dev/null | head -8; echo; echo "Команды: $WRAP help | панель: $WRAP token";;
+  esac
+  exit 0
+fi
+if [ "$CMD" = uninstall ]; then
+  [ -d "$DIR" ] || die "не установлено в $DIR"
+  if [ $PURGE = 1 ]; then DC down -v --remove-orphans; rm -f /usr/local/bin/$WRAP; echo "удалено вместе с данными (папка $DIR оставлена: там config.yaml и .env)"
+  else DC down --remove-orphans; echo "остановлено, данные сохранены. Полное удаление: bash install.sh uninstall --purge"; fi
+  exit 0
+fi
+
+# Весь вывод длинных шагов пишется в файл лога; на экране анимация (или полный вывод с --log).
+export BUILDKIT_PROGRESS=plain DOCKER_CLI_HINTS=false
+on_exit() {
+  local rc=$?
+  [ "$ANIM" = 1 ] && printf '\e[?25h'
+  [ $rc = 0 ] && [ -n "$LOG" ] && echo "${c_ok}${G_OK}${c_0} Готово за $(fmt_time $((SECONDS - T_START))). Лог: $LOG"
+  return $rc
+}
+trap on_exit EXIT
+if [ "$CMD" != extract ] && [ "$CMD" != status ]; then
+  LOG=/var/log/vpn-balancer-install.log
+  { : >>"$LOG"; } 2>/dev/null || LOG=/tmp/vpn-balancer-install.log
+  logline ""; logline "=== $(date '+%F %T') установщик $0, команда: $CMD ==="
+  echo "Лог установки: $LOG"
+fi
+
+# ---------- проверки системы ----------
+echo "VPN-балансировщик v$VPNB_VERSION"
+say "Проверяю систему"
+[ "$(uname -s)" = Linux ] || die "нужен Linux"
+case "$(uname -m)" in x86_64|aarch64|arm64) ;; *) warn "архитектура $(uname -m) не проверялась";; esac
+for t in curl tar base64 openssl; do command -v $t >/dev/null || { step none "Установка $t" bash -c "apt-get update && apt-get install -y $t" || die "не удалось поставить $t, поставьте вручную"; }; done
+
+install_docker() {
+  if curl -fsSL --max-time 30 https://get.docker.com -o /tmp/get-docker.sh && sh /tmp/get-docker.sh; then :;
+  elif command -v apt-get >/dev/null; then apt-get update && apt-get install -y docker.io docker-compose-plugin || apt-get install -y docker.io docker-compose-v2
+  fi
+}
+if ! command -v docker >/dev/null 2>&1; then
+  step none "Установка Docker" install_docker
+  command -v docker >/dev/null || die "не удалось установить Docker. Поставьте его вручную (https://docs.docker.com/engine/install/) и запустите установщик снова"
+fi
+systemctl enable --now docker >/dev/null 2>&1 || true
+docker info >/dev/null 2>&1 || { sleep 3; docker info >/dev/null 2>&1; } || die "демон Docker не запущен"
+docker compose version >/dev/null 2>&1 || { apt-get install -y docker-compose-plugin || apt-get install -y docker-compose-v2; docker compose version >/dev/null 2>&1 || die "нет плагина docker compose"; }
+ok "Docker: $(docker --version)"
+
+valid_host() { [[ $1 =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]; }
+my_ip() { local ip u; for u in https://api.ipify.org https://ifconfig.me https://icanhazip.com; do ip=$(curl -fsS -m 6 "$u" 2>/dev/null | tr -d '[:space:]'); [[ $ip =~ ^[0-9.]+$ ]] && { echo "$ip"; return; }; done; }
+write_wrapper() { # write_wrapper ИМЯ СЕРВИС ФАЙЛ-КОНФИГА [ПОДКОМАНДА]
+  cat > "/usr/local/bin/$1" <<EOF
+#!/bin/sh
+# обёртка: $1 КОМАНДА (то же, что balancer КОМАНДА внутри контейнера)
+cd "$DIR" && exec docker compose exec -T $2 balancer -c $3 ${4:-} "\$@"
+EOF
+  chmod +x "/usr/local/bin/$1"
+}
+open_ports() { # open_ports tcp|udp N...
+  command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active" || return 0
+  local pr=$1; shift; for p in "$@"; do ufw allow "$p/$pr" >/dev/null; done
+}
+need_panel() { # для balancer-only и end-node: адрес панели и токен сервера
+  [ -n "$PANEL_URL" ] || { ask "Адрес панели (например https://vpn.example.com)" ""; PANEL_URL=$REPLY; }
+  [ -n "$PANEL_TOKEN" ] || { ask "Токен сервера (панель, вкладка «Сеть» -> «Добавить сервер»)" ""; PANEL_TOKEN=$REPLY; }
+  [ -n "$PANEL_URL" ] && [ -n "$PANEL_TOKEN" ] || die "нужны --panel-url и --panel-token: создайте сервер в панели (вкладка «Сеть») и скопируйте команду установки"
+  PANEL_URL=${PANEL_URL%/}
+  case "$PANEL_URL" in http://*|https://*) ;; *) die "--panel-url должен начинаться с http:// или https://";; esac
+  local code kopt=""; [ $INSECURE = 1 ] && kopt=-k
+  if ! code=$(curl -s -m 15 $kopt -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $PANEL_TOKEN" -H 'Content-Type: application/json' -d '{}' "$PANEL_URL/api/sync" 2>/dev/null); then
+    warn "панель $PANEL_URL не отвечает отсюда. Проверьте адрес и порт; для сертификата без доверенного центра добавьте --insecure. Установка продолжается: узел будет повторять попытки"
+  elif [ "$code" = 401 ]; then die "панель отвергла токен (401): проверьте токен (в панели его можно выпустить заново)"
+  elif [ "$code" = 403 ]; then warn "сервер выключен в панели (403): включите его во вкладке «Сеть»"
+  elif [ "$code" = 200 ]; then ok "панель приняла токен"
+  else warn "панель ответила кодом $code"; fi
+}
+wait_up() { # wait_up ИМЯ-СЕРВИСА: контейнер запущен
+  local i; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; DC ps --status running --services 2>/dev/null | grep -qx "$1" && return 0; done; return 1
+}
+
+simple_mode() { # panel, end-node, wg: свои контейнеры и свои настройки
+  local FILE UPD=0 SVC ip P lines
+  case "$MODE" in panel) FILE=panel; SVC=balancer;; end-node) FILE=endnode; SVC=node;; wg) FILE=wg; SVC=wg;; esac
+  [ -f "$DIR/.mode" ] && UPD=1
+  [ "$CMD" = update ] && [ $UPD = 0 ] && die "в $DIR нет установки режима $MODE"
+  [ "$CMD" = install ] && [ $UPD = 1 ] && { warn "в $DIR уже есть установка: настройки сохраняются, обновляется только код"; CMD=update; }
+  if [ $UPD = 0 ]; then
+    case "$MODE" in
+      panel)
+        if command -v ss >/dev/null; then
+          ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]443\$" && die "порт 443 занят: панели нужен 443 для сайта и подписок. Освободите его или установите панель на другом сервере"
+          ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]80\$" && warn "порт 80 занят: сайт не получит сертификат Let's Encrypt, пока вы его не освободите"
+          ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]8080\$" && die "порт 8080 занят (нужен панели на 127.0.0.1)"
+        fi;;
+      wg)
+        [ ${#SUBS[@]} -gt 0 ] || { ask "Адрес подписки, из которой выбирается сервер" ""; [ -n "$REPLY" ] && SUBS+=("$REPLY"); }
+        [ ${#SUBS[@]} -gt 0 ] || die "нужна подписка: --sub АДРЕС";;
+      end-node) need_panel;;
+    esac
+  fi
+  say "Ставлю файлы в $DIR"
+  mkdir -p "$DIR"
+  rm -f "$DIR"/*.go "$DIR"/schema.sql "$DIR"/ui.html "$DIR"/VERSION
+  payload "$DIR" || die "не удалось распаковать проект"
+  [ "$(cat "$DIR/VERSION" 2>/dev/null)" = "@VPNB_VERSION@" ] || die "после распаковки в $DIR не та версия кода: проверьте права на папку и место на диске"
+  cp "$DIR/docker-compose.$FILE.yml" "$DIR/docker-compose.yml"
+  if [ $UPD = 0 ]; then
+    say "Настройка"
+    umask 077
+    case "$MODE" in
+    panel)
+      [ -n "$HOST" ] || { ask "Основной домен панели (запись A должна указывать на этот сервер)" "$DEFDOMAIN"; HOST=$REPLY; }
+      HOST=$(echo "$HOST" | tr 'A-Z' 'a-z' | sed 's|^https\?://||; s|/.*$||; s|\.$||')
+      valid_host "$HOST" || die "нужен домен вида vpn.example.com, а не '$HOST'"
+      MYIP=$(my_ip); DNSIP=$(getent ahostsv4 "$HOST" 2>/dev/null | awk 'NR==1{print $1}')
+      if [ -z "$DNSIP" ]; then warn "домен $HOST пока не разрешается: создайте запись A на ${MYIP:-IP этого сервера}"
+      elif [ -n "$MYIP" ] && [ "$DNSIP" != "$MYIP" ]; then warn "домен $HOST указывает на $DNSIP, а этот сервер имеет адрес $MYIP: исправьте запись A"
+      else ok "домен $HOST указывает на этот сервер"; fi
+      if [ -z "$TGT" ] && [ $YES = 0 ] && [ -t 0 ]; then ask "Токен Telegram-бота для алертов (пусто = без алертов)" ""; TGT=$REPLY; [ -n "$TGT" ] && { ask "Telegram chat id" ""; TGC=$REPLY; }; fi
+      echo "DB_PASSWORD=$(openssl rand -hex 16)" > "$DIR/.env"
+      cat > "$DIR/config.yaml" <<EOF
+role: panel                 # только панель: трафик пользователей через этот сервер не идёт
+database_url: postgres://balancer:\${DB_PASSWORD}@postgres:5432/balancer
+domain: $HOST
+site_enabled: true          # сайт, кабинет, форум и подписки на этом домене (сертификат Let's Encrypt выпускается сам)
+site_https_listen: ":443"
+site_email: ""
+reality:
+  private_key: $(openssl rand -hex 32)   # только секрет для подписи сессий; сервер Reality здесь не запускается
+gateway_name: Балансировщик
+telegram_token: "$TGT"
+telegram_chat: "$TGC"
+http_listen: 0.0.0.0:8080
+EOF
+      ;;
+    end-node)
+      [ -n "$NODENAME" ] || NODENAME=$(hostname)
+      [ -n "$HOST" ] || { ip=$(my_ip); ask "Адрес этого сервера в ссылках (домен или IP)" "${ip:-}"; HOST=$REPLY; }
+      [ -n "$HOST" ] || die "нужен адрес сервера: --domain ДОМЕН (или IP)"
+      HOST=$(echo "$HOST" | tr 'A-Z' 'a-z')
+      mkdir -p "$DIR/endnode"
+      step build "Сборка образов" dbuild_in || die "сборка не удалась (нужен доступ к ghcr.io, Docker Hub и proxy.golang.org)"
+      DC run --rm --no-deps node endnode init --name "$NODENAME" --host "$HOST" --panel-url "$PANEL_URL" --panel-token "$PANEL_TOKEN" \
+        --inbounds "$INBOUNDS" --tls "$TLSMODE" --work-dir /var/lib/endnode $([ $INSECURE = 1 ] && echo --insecure) || die "не удалось создать endnode.yaml (проверьте --inbounds)"
+      ;;
+    wg)
+      [ -n "$HOST" ] || { ip=$(my_ip); ask "Адрес этого сервера, на который роутер будет подключаться (домен или IP)" "${ip:-}"; HOST=$REPLY; }
+      [ -n "$HOST" ] || die "нужен адрес сервера: --domain ДОМЕН (или IP)"
+      mkdir -p "$DIR/wgnode"
+      sed -i "s|\"51820:51820/udp\"|\"$WGPORT:$WGPORT/udp\"|" "$DIR/docker-compose.yml"
+      step build "Сборка образов" dbuild_in || die "сборка не удалась (нужен доступ к ghcr.io, Docker Hub и proxy.golang.org)"
+      DC run --rm --no-deps wg wgnode init --subscription "${SUBS[0]}" --server "$SRVNAME" --endpoint "$HOST" --lan "$LAN" --port "$WGPORT" \
+        --work-dir /var/lib/wgnode || die "не удалось создать wgnode.yaml"
+      ;;
+    esac
+    umask 022
+  fi
+  if [ $UPD = 1 ] && [ "$MODE" = wg ]; then P=$(awk '/^wg_port:/{print $2}' "$DIR/wgnode/wgnode.yaml" 2>/dev/null); [ -n "$P" ] && sed -i "s|\"51820:51820/udp\"|\"$P:$P/udp\"|" "$DIR/docker-compose.yml"; fi
+  say "Собираю и запускаю (первая сборка занимает несколько минут)"
+  step build "Сборка образов" dbuild_in || die "сборка не удалась (нужен доступ к ghcr.io, Docker Hub и proxy.golang.org)"
+  case "$MODE" in
+    panel) DC run --rm --no-deps balancer check >/tmp/vpnb-check.log 2>&1 || { cat /tmp/vpnb-check.log; die "проверка config.yaml не прошла (см. выше)"; };;
+    end-node) DC run --rm --no-deps node endnode check || die "проверка endnode.yaml не прошла (см. выше)";;
+  esac
+  step none "Запуск контейнеров" DC up -d || die "docker compose up не удался"
+  echo "$MODE" > "$DIR/.mode"
+  case "$MODE" in
+    panel) write_wrapper vpnb-panel balancer /etc/balancer/config.yaml;;
+    end-node) write_wrapper vpnb-node node /etc/endnode/endnode.yaml endnode;;
+    wg) write_wrapper vpnb-wg wg /etc/wgnode/wgnode.yaml wgnode;;
+  esac
+  if [ "$MODE" = panel ]; then
+    step none "Ожидание запуска панели" wait_health || { DC logs --tail 30 balancer; die "панель не поднялась за 2 минуты (логи выше)"; }
+    ok "панель работает"
+  else
+    wait_up "$SVC" || { DC logs --tail 30; die "контейнер не запустился (логи выше)"; }
+    ok "контейнер работает"
+  fi
+  if [ "$CMD" = update ]; then echo; ok "Обновлено. Настройки и данные сохранены."; exit 0; fi
+
+  echo
+  echo "${c_ok}==================== ГОТОВО ====================${c_0}"
+  case "$MODE" in
+    panel)
+      open_ports tcp 80 443
+      TOKEN=$(vpnb-panel token 2>/dev/null | tr -d '[:space:]')
+      vpnb-panel adduser "$FIRSTUSER" >/dev/null 2>&1
+      echo "Панель (только с самого сервера, откройте туннель с вашего компьютера):"
+      echo "   ssh -L 8080:127.0.0.1:8080 root@$HOST      затем в браузере http://127.0.0.1:8080/"
+      echo "   токен для входа: $TOKEN"
+      echo "Сайт для пользователей: https://$HOST/ (сертификат выпускается при первом заходе)"
+      echo
+      echo "Дальше: в панели откройте вкладку «Сеть», добавьте сервер и выполните показанную команду на нужной машине:"
+      echo "   bash install.sh --mode balancer-only ...    балансировщик      bash install.sh --mode end-node ...    конечный сервер"
+      echo "Команды: vpnb-panel help | vpnb-panel adduser ИМЯ | vpnb-panel token";;
+    end-node)
+      lines=$(vpnb-node inbounds 2>/dev/null)
+      echo "$lines" | while read -r _ typ _ port; do [ -n "$port" ] && case "$typ" in hysteria2|tuic) open_ports udp "$port";; *) open_ports tcp "$port";; esac; done
+      echo "Конечный сервер «${NODENAME}» ($HOST) запущен, протоколы:"; echo "$lines" | sed 's/^/   /'
+      echo "Ссылки появятся в подписках пользователей, у которых в панели включена подписка «Конечные серверы» (servers) или «all»."
+      echo "Порты открыты в ufw, если он включён; в панели хостера откройте их тоже."
+      echo "Команды: vpnb-node inbounds | add ТИП [--port N] | del ИМЯ | links [ПОЛЬЗОВАТЕЛЬ] | check";;
+    wg)
+      open_ports udp "$WGPORT"
+      echo "WireGuard-узел запущен на $HOST:$WGPORT/udp. Устройства в сети $LAN выходят через выбранный сервер подписки."
+      if [ -z "$SRVNAME" ]; then
+        warn "сервер ещё не выбран: пока трафик блокируется. Список: vpnb-wg servers   Выбор: vpnb-wg select ИМЯ"
+        vpnb-wg servers 2>/dev/null | head -20
+      else echo "Выбранный сервер: $SRVNAME"; fi
+      echo
+      echo "Скрипт для роутера MikroTik:   vpnb-wg peer router router"
+      echo "Профиль для телефона/ноутбука: vpnb-wg peer add phone ; vpnb-wg peer config phone"
+      echo "Команды: vpnb-wg servers | select ИМЯ | status | peer add|del|list|config|router ИМЯ";;
+  esac
+  exit 0
+}
+if [ "$MODE" = panel ] || [ "$MODE" = end-node ] || [ "$MODE" = wg ]; then simple_mode; fi
+
+UPDATE=0
+[ -f "$DIR/config.yaml" ] && UPDATE=1
+[ "$MODE" = balancer-only ] && SUBSRV=1   # своя выдача подписок (порт 8081) нужна балансировщику без панели
+if [ "$MODE" = balancer-only ] && [ $UPDATE = 0 ]; then need_panel; fi
+[ "$CMD" = update ] && [ $UPDATE = 0 ] && die "в $DIR нет установленной системы"
+[ "$CMD" = install ] && [ $UPDATE = 1 ] && { warn "в $DIR уже есть установка: настройки сохраняются, обновляется только код"; CMD=update; }
+
+if [ $UPDATE = 0 ] && command -v ss >/dev/null; then
+  if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$GWPORT\$"; then
+    die "порт $GWPORT уже занят: $(ss -ltnp 2>/dev/null | grep -E "[:.]$GWPORT " | head -1). Освободите его или укажите другой: --port 8443"
+  fi
+  ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "127.0.0.1:8080\$|[:.]8080\$" && die "порт 8080 занят (нужен панели на 127.0.0.1). Освободите его."
+fi
+
+# ---------- распаковка кода ----------
+say "Ставлю файлы в $DIR"
+mkdir -p "$DIR"
+if [ $UPDATE = 1 ]; then
+  cp -a "$DIR/config.yaml" /tmp/vpnb-config.keep; cp -a "$DIR/.env" /tmp/vpnb-env.keep 2>/dev/null
+  cp -a "$DIR/docker-compose.yml" /tmp/vpnb-compose.keep 2>/dev/null
+  cp -a "$DIR/.gateway-version" /tmp/vpnb-gwver.keep 2>/dev/null
+fi
+rm -f "$DIR"/*.go "$DIR"/schema.sql "$DIR"/ui.html "$DIR"/VERSION   # старые исходники не должны смешиваться с новыми
+payload "$DIR" || die "не удалось распаковать проект"
+[ "$(cat "$DIR/VERSION" 2>/dev/null)" = "@VPNB_VERSION@" ] || die "после распаковки в $DIR не та версия кода: проверьте права на папку и место на диске"
+MIGRATE=0
+if [ $UPDATE = 1 ]; then
+  mv /tmp/vpnb-config.keep "$DIR/config.yaml"; [ -f /tmp/vpnb-env.keep ] && mv /tmp/vpnb-env.keep "$DIR/.env"
+  # все адреса строятся на домене: если в старом конфиге его нет, ставим домен (имя из public_host, иначе основной по умолчанию)
+  if ! grep -qE '^domain:[[:space:]]*[^[:space:]#]' "$DIR/config.yaml"; then
+    PH=$(awk '/^public_host:/{print $2}' "$DIR/config.yaml" | tr -d "\"'")
+    [[ $PH =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] && NEWDOM=$PH || NEWDOM=$DEFDOMAIN
+    printf '\ndomain: %s   # основной домен: все ссылки, подписки и сайт строятся на нём (вместо IP)\n' "$NEWDOM" >> "$DIR/config.yaml"
+    warn "в config.yaml добавлен domain: $NEWDOM (вместо IP в ссылках). Запись A этого домена должна указывать на сервер; клиентам нужно обновить подписки"
+  fi
+  [ -f /tmp/vpnb-gwver.keep ] && mv /tmp/vpnb-gwver.keep "$DIR/.gateway-version"
+  if [ -f /tmp/vpnb-compose.keep ]; then
+    if grep -q '^  gateway:' /tmp/vpnb-compose.keep; then mv /tmp/vpnb-compose.keep "$DIR/docker-compose.yml"   # свои правки compose сохраняются
+      # отпечаток TLS в ссылках теперь firefox (если в конфиге стоял прежний ios)
+      grep -qE '^[[:space:]]+fingerprint: ios[[:space:]]*$' "$DIR/config.yaml" 2>/dev/null && { sed -i -E 's/^([[:space:]]+fingerprint:) ios[[:space:]]*$/\1 firefox/' "$DIR/config.yaml"; warn "fingerprint в config.yaml: ios -> firefox (клиентам нужно обновить подписку; если кто-то перестал подключаться, верните ios)"; }
+      # WireGuard (UDP): добавить публикацию порта, если её ещё нет
+      grep -q '/udp"' "$DIR/docker-compose.yml" || sed -i '0,/^      - "[0-9]*:[0-9]*"$/s||&\n      - "51820:51820/udp"|' "$DIR/docker-compose.yml"
+      # сайт: порты 80 и 8443 у контроллера (80 добавляем только если свободен)
+      addsite_ports
+    else
+      # старая установка с одним контейнером: переходим на отдельный шлюз (один раз, с короткой паузой)
+      MIGRATE=1; rm -f /tmp/vpnb-compose.keep
+      GP=$(awk '/^inbound_port:/{print $2}' "$DIR/config.yaml"); GP=${GP:-443}
+      sed -i "s|\"443:443\"|\"$GP:$GP\"|" "$DIR/docker-compose.yml"
+      grep -q '^sub_listen:' "$DIR/config.yaml" && sed -i 's|# - "8081:8081".*|- "8081:8081"|' "$DIR/docker-compose.yml"
+      grep -q '^gateway:' "$DIR/config.yaml" || printf '\ngateway: external\ngateway_url: http://gateway:9000\n' >> "$DIR/config.yaml"
+    fi
+  fi
+fi
+chmod 600 "$DIR/.env" 2>/dev/null || true
+GWVER=$(cat "$DIR/GATEWAY_VERSION" 2>/dev/null)
+
+# ---------- первичная настройка ----------
+if [ $UPDATE = 0 ]; then
+  say "Настройка ($MODE)"
+  [ -n "$HOST" ] || { ask "Основной домен сервера (все ссылки и сайт строятся на нём; запись A должна указывать на этот сервер)" "$DEFDOMAIN"; HOST=$REPLY; }
+  HOST=$(echo "$HOST" | tr 'A-Z' 'a-z' | sed 's|^https\?://||; s|/.*$||; s|\.$||')
+  [[ $HOST =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] || die "нужен домен вида vpn.example.com, а не '$HOST' (IP-адреса в ссылках не используются)"
+  # DNS: указывает ли домен на этот сервер (только предупреждение)
+  MYIP=""; for u in https://api.ipify.org https://ifconfig.me https://icanhazip.com; do MYIP=$(curl -fsS -m 6 "$u" 2>/dev/null | tr -d '[:space:]'); [[ $MYIP =~ ^[0-9.]+$ ]] && break; MYIP=""; done
+  DNSIP=$(getent ahostsv4 "$HOST" 2>/dev/null | awk 'NR==1{print $1}')
+  if [ -z "$DNSIP" ]; then warn "домен $HOST пока не разрешается: создайте запись A на ${MYIP:-IP этого сервера}. Пока её нет, ссылки и сертификат работать не будут"
+  elif [ -n "$MYIP" ] && [ "$DNSIP" != "$MYIP" ]; then warn "домен $HOST указывает на $DNSIP, а этот сервер имеет адрес $MYIP: исправьте запись A, иначе сертификат не выпустится"
+  else ok "домен $HOST указывает на этот сервер"; fi
+  if [ ${#SUBS[@]} = 0 ]; then
+    ask "Адрес подписки провайдера (можно пусто и добавить позже: vpnb subs add АДРЕС)" ""; [ -n "$REPLY" ] && SUBS+=("$REPLY")
+  fi
+  if [ $SUBSRV = 0 ] && [ $YES = 0 ] && [ -t 0 ]; then
+    ask "Выдавать пользователям личные подписки по HTTP на порту 8081? (y/n; лучше за HTTPS-прокси)" "n"; [[ $REPLY =~ ^[yYдД] ]] && SUBSRV=1
+  fi
+  if [ -z "$TGT" ] && [ $YES = 0 ] && [ -t 0 ]; then
+    ask "Токен Telegram-бота для алертов (пусто = без алертов)" ""; TGT=$REPLY
+    [ -n "$TGT" ] && { ask "Telegram chat id" ""; TGC=$REPLY; }
+  fi
+
+  say "Генерирую ключи"
+  step none "Скачивание образа sing-box" pull_img "$SINGBOX_IMAGE" || warn "не удалось скачать $SINGBOX_IMAGE заранее (скачается при сборке)"
+  KP=$(docker run --rm "$SINGBOX_IMAGE" generate reality-keypair 2>/dev/null)
+  PRIV=$(echo "$KP" | awk '/PrivateKey/{print $2}'); PUB=$(echo "$KP" | awk '/PublicKey/{print $2}')
+  [ -n "$PRIV" ] && [ -n "$PUB" ] || die "не удалось сгенерировать ключи Reality (нет доступа к ghcr.io?)"
+  SID=$(openssl rand -hex 8); DBPASS=$(openssl rand -hex 16)
+
+  say "Подбираю сайт-маскировку для Reality (проверка реальным соединением)"
+  RTUUID=$(cat /proc/sys/kernel/random/uuid); RT=$(mktemp -d); HS=""
+  for d in www.cloudflare.com www.microsoft.com www.apple.com dl.google.com addons.mozilla.org; do
+    cat > "$RT/s.json" <<EOF
+{"log":{"level":"error"},"inbounds":[{"type":"vless","listen":"127.0.0.1","listen_port":18443,"users":[{"uuid":"$RTUUID","flow":"xtls-rprx-vision"}],"tls":{"enabled":true,"server_name":"$d","reality":{"enabled":true,"handshake":{"server":"$d","server_port":443},"private_key":"$PRIV","short_id":["$SID"]}}}],"outbounds":[{"type":"direct"}]}
+EOF
+    cat > "$RT/c.json" <<EOF
+{"log":{"level":"error"},"inbounds":[{"type":"mixed","listen":"127.0.0.1","listen_port":18082}],"outbounds":[{"type":"vless","server":"127.0.0.1","server_port":18443,"uuid":"$RTUUID","flow":"xtls-rprx-vision","tls":{"enabled":true,"server_name":"$d","utls":{"enabled":true,"fingerprint":"chrome"},"reality":{"enabled":true,"public_key":"$PUB","short_id":"$SID"}}}]}
+EOF
+    docker rm -f vpnb-rt-s vpnb-rt-c >/dev/null 2>&1
+    docker run -d --name vpnb-rt-s --network host -v "$RT/s.json:/c.json:ro" "$SINGBOX_IMAGE" run -c /c.json >/dev/null 2>&1
+    docker run -d --name vpnb-rt-c --network host -v "$RT/c.json:/c.json:ro" "$SINGBOX_IMAGE" run -c /c.json >/dev/null 2>&1
+    sleep 3
+    code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -x socks5h://127.0.0.1:18082 https://www.gstatic.com/generate_204 2>/dev/null)
+    docker rm -f vpnb-rt-s vpnb-rt-c >/dev/null 2>&1
+    if [ "$code" = 204 ]; then HS=$d; ok "Reality работает с $d"; break; else echo "    $d: не подошёл"; fi
+  done
+  rm -rf "$RT"
+  if [ -z "$HS" ]; then HS=www.cloudflare.com; warn "ни один сайт не прошёл проверку (нет выхода в интернет из контейнера или порт занят); беру $HS. Если клиенты не подключатся, смените reality.handshake_server в $DIR/config.yaml (раздел 9 документации)"; fi
+
+  umask 077
+  echo "DB_PASSWORD=$DBPASS" > "$DIR/.env"
+  {
+    echo "database_url: postgres://balancer:\${DB_PASSWORD}@postgres:5432/balancer"
+    echo "subscriptions:"
+    if [ ${#SUBS[@]} = 0 ]; then echo "  []"; else for s in "${SUBS[@]}"; do echo "  - $s"; done; fi
+    cat <<EOF
+sub_refresh: 30m
+node_grace: 48h
+domain: $HOST               # основной домен: все ссылки, подписки, сайт и WireGuard строятся на нём (IP не используются)
+site_enabled: $([ "$MODE" = balancer-only ] && echo false || echo true)          # сайт для пользователей на этом домене (сертификат Let's Encrypt выпускается сам)
+site_email: ""
+inbound_port: $GWPORT
+reality:
+  private_key: $PRIV
+  public_key: $PUB
+  short_id: $SID
+  handshake_server: $HS
+  handshake_port: 443
+exit_check: true            # измерять страну выхода; RU, UA, BY, CN, IR, SY и др. не используются (раздел 6a)
+rules:
+  - action: direct          # трафик на эти домены выходит через сам сервер
+    match: ["*.ru", "*.su", "*.xn--p1ai"]
+default_action: proxy
+gateway: external           # шлюз в отдельном контейнере: обновление контроллера не обрывает соединения пользователей
+gateway_url: http://gateway:9000
+gateway_name: Балансировщик
+telegram_token: "$TGT"
+telegram_chat: "$TGC"
+http_listen: 0.0.0.0:8080
+EOF
+    if [ $SUBSRV = 1 ]; then echo "sub_listen: 0.0.0.0:8081"; echo "sub_public_url: http://$HOST:8081"; fi
+    if [ "$MODE" = balancer-only ]; then
+      echo "role: balancer              # пользователей и сроки берёт из панели, блокировка в панели отключает их и здесь"
+      echo "panel_url: $PANEL_URL"
+      echo "panel_token: \"$PANEL_TOKEN\""
+      [ $INSECURE = 1 ] && echo "panel_insecure: true"
+      [ -n "$NODENAME" ] && echo "server_name: \"$NODENAME\""
+    fi
+  } > "$DIR/config.yaml"
+  umask 022
+  # порты в compose
+  sed -i "s|\"443:443\"|\"$GWPORT:$GWPORT\"|" "$DIR/docker-compose.yml"
+  [ $SUBSRV = 1 ] && sed -i 's|# - "8081:8081".*|- "8081:8081"|' "$DIR/docker-compose.yml"
+  if [ "$MODE" = balancer-only ]; then   # сайта нет: порты 80 и 8443 не нужны
+    sed -i '/^      - "80:80" /s|^      - |      # - |; /^      - "8443:8443" /s|^      - |      # - |' "$DIR/docker-compose.yml"
+  elif ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]80\$"; then
+    sed -i '/^      - "80:80" /s|^      - |      # - |' "$DIR/docker-compose.yml"; SITE80=busy
+    warn "порт 80 занят другой программой: сайту не хватит его для сертификата Let's Encrypt. Освободите порт и раскомментируйте \"80:80\" в docker-compose.yml"
+  fi
+  if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
+    ufw allow "$GWPORT/tcp" >/dev/null; ufw allow 51820/udp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 8443/tcp >/dev/null; [ $SUBSRV = 1 ] && ufw allow 8081/tcp >/dev/null; ok "ufw: порты открыты"
+  fi
+fi
+
+# ---------- сборка и запуск ----------
+BUILD_ERR='сборка не удалась (см. вывод выше; нужен доступ к ghcr.io, Docker Hub и proxy.golang.org)'
+if [ "$CMD" = update ] && [ $MIGRATE = 0 ]; then
+  say "Обновление без разрыва соединений: пересобираю только контроллер"
+  step build "Сборка образов (balancer)" dbuild_in balancer || die "$BUILD_ERR"
+  DC run --rm --no-deps balancer check >/tmp/vpnb-check.log 2>&1 || { cat /tmp/vpnb-check.log; die "проверка config.yaml новой версией не прошла: старая версия продолжает работать"; }
+  ok "config.yaml корректен"
+  step none "Перезапуск контроллера" DC up -d --no-deps balancer || die "не удалось перезапустить контроллер"
+else
+  say "Собираю и запускаю (первая сборка занимает несколько минут)"
+  step build "Сборка образов" dbuild_in || die "$BUILD_ERR"
+  DC run --rm --no-deps balancer check >/tmp/vpnb-check.log 2>&1 || { cat /tmp/vpnb-check.log; die "проверка config.yaml не прошла (см. выше)"; }
+  ok "config.yaml корректен"
+  [ $MIGRATE = 1 ] && { warn "переход на отдельный шлюз: соединения оборвутся один раз на несколько секунд, дальше обновления бесшовные"; DC stop balancer >/dev/null 2>&1; }
+  step none "Запуск контейнеров" DC up -d || die "docker compose up не удался"
+  [ -n "$GWVER" ] && echo "$GWVER" > "$DIR/.gateway-version"
+fi
+step none "Ожидание запуска контроллера" wait_health || { DC logs --tail 30 balancer; die "контроллер не поднялся за 2 минуты (логи выше)"; }
+ok "контроллер работает"
+
+if [ "$CMD" = update ] && [ $MIGRATE = 0 ]; then
+  OLDGW=$(cat "$DIR/.gateway-version" 2>/dev/null)
+  if [ "$GWVER" != "$OLDGW" ]; then
+    if [ $UPD_GW = 1 ]; then
+      say "Обновляю шлюз (соединения пользователей оборвутся на 2-5 секунд)"
+      step build "Сборка образов (gateway)" dbuild_in gateway || die "$BUILD_ERR"
+      step none "Перезапуск шлюза" DC up -d --no-deps gateway || die "не удалось перезапустить шлюз"
+      echo "$GWVER" > "$DIR/.gateway-version"; ok "шлюз обновлён"
+    else
+      warn "в этой версии изменился шлюз или sing-box. Пока работает прежний шлюз (это безопасно). Применить с короткой паузой 2-5 с: bash install.sh update --gateway"
+    fi
+  fi
+fi
+
+# ---------- команда vpnb ----------
+cat > /usr/local/bin/vpnb <<EOF
+#!/bin/sh
+# обёртка: vpnb КОМАНДА (то же, что balancer КОМАНДА внутри контейнера)
+cd "$DIR" && exec docker compose exec -T balancer balancer -c /etc/balancer/config.yaml "\$@"
+EOF
+chmod +x /usr/local/bin/vpnb
+
+echo "$MODE" > "$DIR/.mode"
+if [ "$CMD" = update ]; then
+  echo; ok "Обновлено. Настройки и данные сохранены."; exit 0
+fi
+if [ "$MODE" = balancer-only ]; then
+  echo
+  echo "${c_ok}==================== ГОТОВО ====================${c_0}"
+  echo "Балансировщик «${NODENAME:-$HOST}» запущен и подключается к панели $PANEL_URL."
+  echo "Пользователи, их сроки и блокировки приходят из панели (раз в 30 секунд); заблокированному отключаются и текущие соединения."
+  echo "Он появится в подписках пользователей, у которых включена подписка «balancers» (или «all»)."
+  echo "Провайдерские подписки: vpnb subs add АДРЕС | состояние: vpnb status | журнал: docker compose -f $DIR/docker-compose.yml logs balancer"
+  exit 0
+fi
+
+# ---------- первый пользователь ----------
+say "Создаю пользователя $FIRSTUSER"
+OUT=$(vpnb adduser "$FIRSTUSER" 2>&1); TOKEN=$(vpnb token 2>/dev/null | tr -d '[:space:]')
+echo
+echo "${c_ok}==================== ГОТОВО ====================${c_0}"
+echo "$OUT"
+echo
+echo "Панель управления (только с самого сервера, откройте туннель с вашего компьютера):"
+echo "   ssh -L 8080:127.0.0.1:8080 root@$HOST      затем в браузере http://127.0.0.1:8080/"
+echo "   токен для входа: $TOKEN"
+echo
+echo "Команды:  vpnb help | vpnb status | vpnb nodes | vpnb adduser ИМЯ | vpnb subs add АДРЕС | vpnb rules list"
+[ ${#SUBS[@]} = 0 ] && echo "Подписок пока нет: добавьте командой   vpnb subs add https://адрес-подписки"
+echo "Первые узлы появляются через 1-3 минуты: смотрите  vpnb status"
+echo "Документация: $DIR/DOCUMENTATION.md"
+exit 0
+__ARCHIVE__

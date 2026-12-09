@@ -1,5 +1,5 @@
 param(
-    [string]$Template = 'install-v3.14.0.sh',
+    [string]$Template = 'installer.sh.in',
     [string]$Output = 'install.sh'
 )
 $ErrorActionPreference = 'Stop'
@@ -14,13 +14,18 @@ $index = $content.IndexOf($marker)
 if ($index -lt 0) { throw 'Archive marker not found in template' }
 $header = $content.Substring(0, $index + $marker.Length)
 $version = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'VERSION')).Trim()
-$header = $header.Replace('3.14.0', $version)
+if ($header.Contains('@VPNB_VERSION@')) {
+    $header = $header.Replace('@VPNB_VERSION@', $version)
+} else {
+    $header = $header.Replace('3.14.0', $version)
+}
 $archive = Join-Path $env:TEMP ('vpnb-' + [guid]::NewGuid().ToString('N') + '.tar.gz')
 try {
     $files = @('src', 'Dockerfile', 'go.mod', 'go.sum', 'VERSION', 'GATEWAY_VERSION',
         'config.example.yaml', '.env.example', '.dockerignore', 'docker-compose.yml',
         'docker-compose.panel.yml', 'docker-compose.endnode.yml', 'docker-compose.wg.yml',
-        'README.md', 'DOCUMENTATION.md', 'CHANGES.md', 'LICENSE', 'smoke-test.sh')
+        'README.md', 'DOCUMENTATION.md', 'CHANGES.md', 'LICENSE', 'smoke-test.sh',
+        'build-installer.ps1', 'installer.sh.in')
     # Linux shell scripts and version comparisons require LF, even when Git
     # checked out the project with Windows CRLF line endings.
     foreach ($file in @('VERSION', 'GATEWAY_VERSION', 'smoke-test.sh')) {
