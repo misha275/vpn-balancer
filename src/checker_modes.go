@@ -20,8 +20,12 @@ func (c *Checker) modeSpeedOf(st *NodeState, now time.Time) int {
 // that is not only in the users' list; the users' pool is the nodes of users_subscriptions, and while there are none the
 // channel works on the pool of the operator.
 func (c *Checker) inPool(ch string) func(*NodeState) bool {
+	if c.cfg.explicitPool(ch) {
+		member := c.cfg.channelMembership(ch)
+		return func(st *NodeState) bool { return member(st.Node) }
+	}
 	if ch != chanUsers {
-		return func(st *NodeState) bool { return st.Node.InAdmin || !st.Node.InUsers }
+		return func(st *NodeState) bool { return !st.Node.CatalogOnly&&(st.Node.InAdmin || !st.Node.InUsers) }
 	}
 	own := false
 	for _, st := range c.states {
@@ -31,7 +35,7 @@ func (c *Checker) inPool(ch string) func(*NodeState) bool {
 		}
 	}
 	if !own {
-		return func(st *NodeState) bool { return true }
+		return func(st *NodeState) bool { return !st.Node.CatalogOnly }
 	}
 	return func(st *NodeState) bool { return st.Node.InUsers }
 }
@@ -192,7 +196,7 @@ func (c *Checker) boundNode(mode, current string) (handled bool, target *Node, r
 
 // adoptModes learns which node each extra selector is on (after a restart of the controller the gateway keeps its state).
 func (c *Checker) adoptModes() {
-	for _, m := range balModes {
+	for _, m := range c.cfg.modes()[1:] {
 		c.mu.RLock()
 		have := c.modeCur[m] != ""
 		c.mu.RUnlock()
@@ -230,6 +234,11 @@ func (c *Checker) switchMode(mode string, n *Node, reason string) {
 		c.spreadRot = time.Now()
 	} else if mode == modeUserSpread {
 		c.userSpreadRot = time.Now()
+	} else if modeBase(mode) == modeSpread {
+		if c.customSpreadRot == nil {
+			c.customSpreadRot = map[string]time.Time{}
+		}
+		c.customSpreadRot[mode] = time.Now()
 	}
 	c.mu.Unlock()
 	c.cfg.setModeDefault(mode, n.Tag())

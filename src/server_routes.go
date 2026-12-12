@@ -98,6 +98,7 @@ func poolNodes(cfg *Config, sv RemoteServer) []*Node {
 		}
 		h := sha1.Sum([]byte(fmt.Sprintf("endnode-server|%d|%d", sv.ID, i)))
 		n.ID, n.Name, n.Link = hex.EncodeToString(h[:]), serverLinkName(sv, t), l
+		n.GatewayOnly = true
 		out = append(out, n)
 	}
 	return out
@@ -117,7 +118,7 @@ func (s *Store) refreshPoolServers(ctx context.Context, cfg *Config, list []Remo
 			continue
 		}
 		for _, pool := range []string{chanAdmin, chanUsers} {
-			if err := s.UpsertNodesPool(ctx, ns, serverSource(sv.ID), pool); err != nil {
+			if err := s.upsertPoolSource(ctx, ns, serverSource(sv.ID), pool, catalogServerPrefix+strconv.FormatInt(sv.ID, 10)); err != nil {
 				log.Printf("servers: pool nodes of %s: %v", sv.Name, err)
 				break
 			}

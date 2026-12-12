@@ -104,13 +104,25 @@ func (c *Config) excluded(n *Node) string {
 func (c *Config) binding(mode string) outboundBinding {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
+	if id, _, ok := customMode(mode); ok {
+		for _, ch := range c.Channels {
+			if ch.ID == id {
+				return ch.Bindings[mode]
+			}
+		}
+	}
 	return c.outboundBindings[mode]
 }
 
 func (c *Config) outboundPolicy() ([]string, map[string]outboundBinding) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.NodeExclusions, maps.Clone(c.outboundBindings)
+	bindings := map[string]outboundBinding{}
+	maps.Copy(bindings, c.outboundBindings)
+	for _, ch := range c.Channels {
+		maps.Copy(bindings, ch.Bindings)
+	}
+	return c.NodeExclusions, bindings
 }
 
 func (n *Node) balancerAllowed(c *Config) bool {

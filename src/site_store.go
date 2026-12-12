@@ -102,7 +102,7 @@ func (s *Store) CreateAccountIn(ctx context.Context, username, passHash string, 
 // CreateAccountFull creates the account and its VPN user (named like the login).
 func (s *Store) CreateAccountFull(ctx context.Context, na NewAccount) (*Account, error) {
 	channel := na.Channel
-	if channel != chanUsers {
+	if channel != chanUsers && !channelID.MatchString(channel) {
 		channel = chanAdmin
 	}
 	username := normUsername(na.Username)

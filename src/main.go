@@ -122,11 +122,15 @@ type Config struct {
 	BackupTelegram bool          `yaml:"backup_telegram"` // send encrypted backups to the Telegram chat
 
 	// --- WireGuard for routers (see wireguard.go) ---
-	WGPort     int    `yaml:"wg_port"`     // UDP port of the tunnel (default 51820)
-	WGNetwork  string `yaml:"wg_network"`  // network inside the tunnel (default 10.77.0.0/24)
-	WGEndpoint string `yaml:"wg_endpoint"` // address the routers connect to (default public_host)
-	wgPeers    []WGPeer
-	modeDef    map[string]string // node tag each extra balancer mode starts on
+	WGPort         int    `yaml:"wg_port"`     // UDP port of the tunnel (default 51820)
+	WGNetwork      string `yaml:"wg_network"`  // network inside the tunnel (default 10.77.0.0/24)
+	WGEndpoint     string `yaml:"wg_endpoint"` // address the routers connect to (default public_host)
+	wgPeers        []WGPeer
+	modeDef        map[string]string // node tag each extra balancer mode starts on
+	Channels       []Channel         `yaml:"channels"`
+	PoolCategories []PoolCategory    `yaml:"pool_categories"`
+	PoolRoutes     []PoolRoute       `yaml:"pool_routes"`
+	BuiltinChannel string            `yaml:"builtin_channel"`
 
 	// --- country policy ---
 	ExitCheck        *bool         `yaml:"exit_check"`             // measure where each node really exits (default: true)
@@ -599,7 +603,6 @@ func run(ctx context.Context, cfg *Config, st *Store) {
 	core := NewCore(cfg)
 	defer core.Stop()
 	col := NewCollector(st, core, ctrlLogs)
-	go col.Run(ctx)
 	chk := NewChecker(cfg, st, core, notify)
 	kick := make(chan struct{}, 1)
 	chk.reconfigure = func() {
@@ -610,6 +613,8 @@ func run(ctx context.Context, cfg *Config, st *Store) {
 	}
 	col.SetOnSpread(chk.AddSpreadBytes)
 	col.onUserSpread = func(n int64) { chk.addModeSpreadBytes(modeUserSpread, n) }
+	col.onCustomSpread = chk.addModeSpreadBytes
+	go col.Run(ctx)
 	subs := &Subs{cfg: cfg, store: st, notify: notify, fails: map[string]int{}}
 	refreshCh := make(chan struct{}, 1)
 	// settings saved in the database (web panel / command line) override config.yaml and apply live
@@ -640,14 +645,14 @@ func run(ctx context.Context, cfg *Config, st *Store) {
 		serveControl(ctx, cfg, st, core, chk, col, ctrlLogs, adminToken, refreshCh)
 		return
 	}
-	nodes, err := st.ActiveNodes(ctx, cfg.NodeGrace)
+	nodes, err := st.activeCatalogNodes(ctx,cfg)
 	if err != nil {
 		log.Fatalf("nodes: %v", err)
 	}
 	if len(nodes) == 0 {
 		// first start: nothing to work with until subscriptions are downloaded
 		subs.Refresh(ctx)
-		if nodes, err = st.ActiveNodes(ctx, cfg.NodeGrace); err != nil {
+		if nodes, err = st.activeCatalogNodes(ctx,cfg); err != nil {
 			log.Fatalf("nodes: %v", err)
 		}
 	}
@@ -739,7 +744,7 @@ func run(ctx context.Context, cfg *Config, st *Store) {
 			if err := wgm.Load(ctx); err != nil {
 				log.Printf("reconcile: wireguard peers: %v", err)
 			}
-			ns, err1 := st.ActiveNodes(ctx, cfg.NodeGrace)
+			ns, err1 := st.activeCatalogNodes(ctx,cfg)
 			us, err2 := st.EnabledUsers(ctx)
 			if err1 != nil || err2 != nil {
 				log.Printf("reconcile: db error: %v %v", err1, err2)

@@ -201,6 +201,16 @@ details[open]>summary{color:var(--text);margin-bottom:6px}
 .personal-link {flex-wrap:wrap}
 .personal-link code {flex:1 1 220px;min-width:0;overflow-wrap:anywhere;user-select:all}
 #nav .primary-tab {font-weight:650;padding:10px 14px}
+.route-flow {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0}
+.route-stop {border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:8px 12px;display:grid;gap:3px;max-width:min(100%,32ch);overflow-wrap:anywhere}
+.route-stop small,.route-choice small,.route-arrow {color:var(--muted)}
+.route-stop.unavailable {border-color:var(--bad)}
+.route-step,.route-choice {margin:9px 0}
+.route-choice {display:flex;align-items:center;gap:8px}
+.route-choice input {width:auto}
+.route-step select {width:auto;max-width:100%}
+.catalog-tools {margin-bottom:14px}
+.catalog-tools select {width:auto;max-width:100%}
 </style>
 </head>
 <body>
@@ -259,8 +269,9 @@ $("#tok").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#tokgo").click(
 const menuPage=(tab,title,sub="")=>({tab,title,sub});
 const NAV=[
   {g:"Сервис",items:[menuPage("overview","Обзор"),menuPage("users","Пользователи","people")]},
-  {g:"Серверы",items:[menuPage("servers","Источники балансировщика","pool"),menuPage("servers","Серверы по ссылке","links"),menuPage("servers","Подписки для выдачи","sources"),menuPage("servers","Установка и обслуживание","net")]},
-  {g:"Каналы балансировщика",adm:true,items:[menuPage("channel-admin","Админы"),menuPage("channel","Пользователи")]},
+  {g:"Серверы",items:[menuPage("servers","Все серверы","inventory"),menuPage("pool-categories","Категории серверов")]},
+  {g:"Маршруты",items:[menuPage("routes","Все маршруты","list"),menuPage("routes","Схемы маршрутов","maps")]},
+  {g:"Каналы балансировщика",adm:true,items:[menuPage("channels","Все каналы")]},
   {g:"Пул балансировщика",adm:true,items:[menuPage("nodes","Проверки узлов"),menuPage("pool-rules","Исключения из пула")]},
   {g:"Серверы для выдачи",items:[menuPage("servers","Группы для выдачи","groups")]},
   {g:"Оплата",items:[menuPage("users","Тарифы","plans"),menuPage("users","Платежи","payments"),menuPage("users","Промокоды","promos"),menuPage("users","Рефералы","ref"),menuPage("users","Бот и оплата","bot")]},
@@ -268,8 +279,8 @@ const NAV=[
   {g:"Система",adm:true,items:[menuPage("settings","Общие настройки","main"),menuPage("settings","Все параметры","all"),menuPage("clients","Подключения клиентов"),menuPage("server","Состояние сервера"),menuPage("wg","WireGuard"),menuPage("term","Терминал"),menuPage("console","Журнал событий"),menuPage("backup","Резервные копии")]}
 ];
 const SUBSERVERS=new Set(["pool"]);
-const PANEL_HIDE=["server","clients","nodes","wg","channel","channel-admin","pool-rules"];
-const menuDefaults={users:"people",servers:"groups",site:"main",settings:"main"};
+const PANEL_HIDE=["server","clients","nodes","wg","channel","channels","channel-admin","routes","pool-categories","pool-rules"];
+const menuDefaults={users:"people",servers:"groups",site:"main",settings:"main",routes:"list"};
 const menuOpened=new Map([["Сервис",true],["Серверы",true],["Каналы балансировщика",true],["Пул балансировщика",true]]);
 function isMenuPage({tab,sub}){
   return tab===TAB && (!sub || (SUB[tab]||menuDefaults[tab])===sub);
@@ -283,7 +294,7 @@ function renderNav(){
     const group=h("details",{class:"ng"+(adm?" adm":""),open:active||menuOpened.get(g)},
       h("summary",{class:"lbl"},g),
       visible.map(item=>h("button",{class:isMenuPage(item)?"on":"","aria-current":isMenuPage(item)?"page":null,
-        onclick:()=>go(item.tab,item.sub||undefined,item.tab==="users"?null:undefined)},item.title)));
+        onclick:()=>go(item.tab,item.tab==="channels"?"":item.sub||undefined,item.tab==="users"?null:undefined)},item.title)));
     group.ontoggle=()=>{ if(group.isConnected) menuOpened.set(g,group.open); };
     return [group];
   }));
@@ -298,6 +309,7 @@ function hashOf(){ const p=[TAB]; const s=SUB[TAB]; if(s||(TAB==="users"&&USEL))
 function setHash(push){ const nh=hashOf(); if(location.hash===nh) return; try{ (push?history.pushState:history.replaceState).call(history,null,"",nh); }catch(e){} }
 function readHash(){
   const p=(location.hash.slice(1)||"overview").split("/");
+  if(p[0]==="channel"||p[0]==="channel-admin"){p[1]=p[0]==="channel"?"users":"admin";p[0]="channels";}
   if(p[0]&&NAV.some(g=>g.items.some(i=>i.tab===p[0]))){ TAB=p[0]; if(p[1]) SUB[TAB]=p[1]; else delete SUB[TAB]; if(TAB==="users"){ USEL=p[2]?decodeURIComponent(p[2]):null; } }
 }
 function go(tab,sub,arg){ TAB=tab; if(sub!==undefined) SUB[tab]=sub; if(tab==="users"&&arg!==undefined) USEL=arg; $("#side").classList.remove("open"); setHash(true); load(); window.scrollTo(0,0); }
@@ -310,12 +322,12 @@ async function load(){
   renderNav();
   try{
     const t=TAB;
-    if (["overview","nodes","channel","channel-admin","pool-rules"].includes(t)){ DATA=await api("GET","/api/overview"); }
+    if (t==="servers"||["overview","nodes","channel","channels","channel-admin","routes","pool-categories","pool-rules"].includes(t)){ DATA=await api("GET","/api/overview"); }
     if (t==="overview"){ [USERS,ACCS,PAYS]=await Promise.all([api("GET","/api/users"),api("GET","/api/accounts").catch(()=>[]),api("GET","/api/payments").catch(()=>[])]); }
     if(t==="overview") HIST=await api("GET","/api/stats/history?range=1h").catch(()=>null);
     if (t==="overview"||t==="servers"){ try{ NETTR=await api("GET","/api/traffic/network"); }catch(e){ NETTR=null; } }
-    if (["settings","channel","nodes","pool-rules","servers"].includes(t)){ SET=await api("GET","/api/settings"); }
-    if (t==="channel"){ USERS=await api("GET","/api/users"); }
+    if (["settings","channel","channels","nodes","pool-categories","pool-rules","servers"].includes(t)){ SET=await api("GET","/api/settings"); }
+    if (t==="channel"||t==="channels"){ USERS=await api("GET","/api/users"); }
     if (t==="users"){ await loadUsersData(); }
     if (t==="servers"){ [CAT,USERS,PLANS,NET]=await Promise.all([api("GET","/api/catalog"),api("GET","/api/users"),api("GET","/api/plans"),api("GET","/api/servers")]); }
     if (t==="site"){ [SITE,PAGES]=await Promise.all([api("GET","/api/site"),api("GET","/api/site/pages").then(r=>r.pages)]); if(SUB.site==="forum"){ FORUM=await api("GET","/api/forum/topics"); if(FTOPIC){ try{ FTOPIC=await api("GET","/api/forum/topics/"+FTOPIC.topic.id); }catch(e){ FTOPIC=null; } } } }
@@ -510,6 +522,11 @@ function userState(u){ // [text, class, key]
 }
 function fmtDay(ts){ return ts?new Date(ts*1000).toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"2-digit"}):"—"; }
 function poolMode(m){ return m&&(m==="u"||m.startsWith("u-")); }
+function belongsToChannel(mode,id){
+  if(id==="users")return Boolean(poolMode(mode));
+  if(id==="admin")return !poolMode(mode)&&!/^c[a-f0-9]{32}-/.test(mode);
+  return mode.startsWith(id+"-");
+}
 function quick(label,fn){ return h("button",{class:"b s",onclick:fn},label); }
 VIEWS.overview=function(){
   const s=DATA.snapshot, nodes=s.nodes||[];
@@ -519,13 +536,11 @@ VIEWS.overview=function(){
   const st=USERS.map(userState).map(x=>x[2]);
   const cnt=k=>st.filter(x=>x===k).length;
   const pend=PAYS.filter(p=>p.status==="pending").length;
-  const nAdm=USERS.filter(u=>u.channel==="admin").length, nUsr=USERS.length-nAdm;
-  const admModes=(s.modes||[]).filter(m=>!poolMode(m.mode)), usrModes=(s.modes||[]).filter(m=>poolMode(m.mode));
-  const nUsrPool=nodes.filter(n=>n.pool==="users"||n.pool==="both").length;
+
   return h("div",{},
     h("div",{class:"sec"},h("h3",{},"Сервис")),
     h("div",{class:"grid"},
-      card("Пользователей",USERS.length+" ("+nUsr+" польз. · "+nAdm+" админов)"),
+      card("Пользователей",USERS.length),
       card("Активных",cnt("active")+cnt("soon"),"ok"),
       card("Срок кончается за 7 дней",cnt("soon"),cnt("soon")?"warn":""),
       card("Срок вышел",cnt("expired"),cnt("expired")?"warn":""),
@@ -533,14 +548,16 @@ VIEWS.overview=function(){
       card("Платежей ждут подтверждения",pend,pend?"warn":"")),
     overviewTelemetry(),
     DATA.public_url?h("div",{class:"card row"},h("b",{},"Личный кабинет"),h("a",{class:"mono grow",href:DATA.public_url,target:"_blank",rel:"noopener"},DATA.public_url),copyBtn(DATA.public_url)):null,
-    h("div",{class:"card"},h("h2",{},"Канал пользователей"),
-      h("div",{class:"grid",style:"margin-bottom:0"},
-        usrModes.length?usrModes.map(m=>card("Балансировщик: "+m.title.replace(/^пользователи:\s*/i,""),m.node||"нет",m.node?"":"bad")):card("Балансировщик","канал работает на пуле админов","muted"),
-        card("Узлов в пуле",nUsrPool||"—"))),
+    DATA.role==="panel"?null:h("div",{class:"card tw"},h("h2",{},"Каналы балансировщика"),
+      h("table",{},h("tr",{},["Канал","Назначено пользователей","Выходы"].map(t=>h("th",{},t))),
+        balanceChannels().map(([id,name])=>{
+          const modes=(s.modes||[]).filter(m=>belongsToChannel(m.mode,id));
+          return h("tr",{},h("td",{},name),h("td",{},USERS.filter(u=>u.channel===id).length),
+            h("td",{},modes.map(m=>h("div",{},m.title.replace(/^пользователи:\s*/i,"")+" · "+(m.node||"—")))));
+        }))),
     netTrafficCard(),
     h("div",{class:"sec"},h("h3",{style:"color:var(--adm)"},"Администратор")),
     h("div",{class:"grid admzone",id:"admgrid"},
-      (admModes.length?admModes:[{title:"текущий",node:s.current}]).map(m=>card("Балансировщик: "+m.title, m.node||"нет", m.node?"":"bad")),
       card("Выход текущего", cur? ((cur.exit_country||"?")+" "+(cur.exit_ip||"")) : "—"),
       card("Закреплён", s.pinned||"автоматический выбор"),
       card("Узлов всего", nodes.length),
@@ -562,14 +579,14 @@ VIEWS.overview=function(){
 async function act(path, body){ try{ const r=await api("POST",path,body||{}); toast(r.ok||"готово"); setTimeout(load,800);}catch(e){ toast(e.message,true);} }
 
 function poolChip(n){ const p=n.pool||"admin"; return h("span",{class:"tag "+(p==="admin"?"adm":p==="users"?"usr":"")},p==="admin"?"админы":p==="users"?"пользователи":"оба пула"); }
-function outboundControls(snap, users){
-  const modes=(snap.modes||[]).filter(m=>Boolean(poolMode(m.mode))===users);
+function outboundControls(snap, users, channel){
+  const modes=(snap.modes||[]).filter(m=>belongsToChannel(m.mode,channel?.id||(users?"users":"admin")));
   if (DATA.role==="panel" || !modes.length) return null;
   const nodes=snap.nodes||[], own=nodes.some(n=>n.pool==="users"||n.pool==="both");
   const mode=h("select",{"aria-label":"Балансировщик"},modes.map(m=>h("option",{value:m.mode},m.title.replace(/^пользователи:\s*/i,""))));
   const policy=h("select",{"aria-label":"Выбор выхода"},[["","Автоматически"],["pin","Закрепить с резервом"],["manual","Вручную, без резерва"]].map(([v,t])=>h("option",{value:v},t)));
   const node=h("select",{"aria-label":"Выходной узел"});
-  const available=nodes.filter(n=>n.allowed && (users ? !own||n.pool!=="admin" : n.pool!=="users"))
+  const available=nodes.filter(n=>n.allowed && (channel&&(channel.custom_pool||channel.route||!["admin","users"].includes(channel.id))?channelHasNode(channel,n):users ? !own||n.pool!=="admin" : n.pool!=="users"))
     .sort((a,b)=>a.name.localeCompare(b.name));
   function updateNodes(selected){
     const list=available.filter(n=>policy.value==="manual"||n.score>0);
@@ -693,7 +710,7 @@ function uPeople(){
     h("div",{class:"tools"},
       h("div",{class:"row"},h("input",{class:"grow",id:"uq",placeholder:"поиск: номер, ник, имя, почта",value:UF.q,oninput:e=>{UF.q=e.target.value;render();const i=$("#uq");i.focus();i.setSelectionRange(99,99);}}),
         h("button",{class:"b",onclick:()=>{ UNEW={kind:"vpn"}; USEL=null; setHash(); render(); }},"+ Новый")),
-      h("div",{class:"row"},sel("ch",[["all","все каналы"],["users","канал пользователей"],["admin","канал админов"]]),
+      h("div",{class:"row"},sel("ch",[["all","все каналы"],...balanceChannels()]),
         sel("st",[["all","любой статус"],["active","активные"],["soon","скоро кончится"],["expired","срок вышел"],["blocked","заблокированы"],["off","отключены"]]),
         sel("sort",[["id","по номеру"],["nick","по нику"],["expires","по сроку"],["traffic","по трафику"],["seen","по активности"]])),
       h("div",{class:"muted",style:"font-size:12px"},rows.length+" из "+USERS.length)),
@@ -724,7 +741,7 @@ function uDetail(u){
   return h("div",{class:"detail"},
     h("div",{class:"dh"},
       h("div",{class:"row"},h("button",{class:"b s back",onclick:closeUser},"← К списку"),
-        h("h2",{style:"flex:1"},"№"+u.id+" "+u.nick,u.channel==="admin"?h("span",{class:"tag adm"},"канал админов"):h("span",{class:"tag usr"},"канал пользователей")),
+        h("h2",{style:"flex:1"},"№"+u.id+" "+u.nick,h("span",{class:"tag"},balanceChannels().find(([id])=>id===u.channel)?.[1]||u.channel)),
         h("span",{class:"pill "+st[1]},st[0]),
         h("button",{class:"b s",title:"открыть этого человека в отдельной вкладке браузера",onclick:()=>window.open(location.pathname+"#users/people/"+encodeURIComponent(u.name),"_blank")},"↗ вкладка"),
         h("button",{class:"b s",title:"закрыть карточку",onclick:closeUser},"✕")),
@@ -756,7 +773,7 @@ function dSum(u,a){
   const planName=(PLANS.find(p=>p.id===u.plan_id)||{}).name;
   const nick=h("input",{value:u.nick,maxlength:32,style:"max-width:260px"});
   const chSel=h("select",{style:"width:auto",onchange:e=>uPost(u,"channel",{channel:e.target.value},"Канал изменён: человек получит ссылки другого балансировщика, подписку надо обновить")},
-    [["users","пользователей (свой пул узлов)"],["admin","админов (общий пул)"]].map(([v,t])=>h("option",{value:v,selected:v===u.channel},t)));
+    balanceChannels().map(([v,t])=>h("option",{value:v,selected:v===u.channel},t)));
   const st=userState(u);
   return h("div",{},
     h("div",{class:"grid"},
@@ -859,12 +876,12 @@ function uNewForm(){
   const kind=UNEW.kind;
   const name=h("input",{placeholder:"имя (латиница, цифры), например petr",maxlength:64});
   const email=h("input",{placeholder:"логин: a-z, 0-9, _ (3-24)",maxlength:24}), pw=h("input",{placeholder:"пароль (пусто = сгенерировать)"}), days=h("input",{type:"number",value:(SET&&SET.values.site_trial_days)||30,min:0,style:"width:100px"});
-  const ch=h("select",{style:"width:auto"},[["users","пользователей"],["admin","админов"]].map(([v,t])=>h("option",{value:v},t)));
+  const ch=h("select",{style:"width:auto"},balanceChannels().map(([v,t])=>h("option",{value:v},t)));
   const create=async()=>{
     try{
       if(kind==="vpn"){
         const nm=name.value.trim(); await api("POST","/api/users",{name:nm});
-        if(ch.value==="admin") await api("POST","/api/users/"+encodeURIComponent(nm)+"/channel",{channel:"admin"});
+        await api("POST","/api/users/"+encodeURIComponent(nm)+"/channel",{channel:ch.value});
         UNEW=null; USEL=nm; UVIEW="sum"; await refreshUsers("Создан. Ключ появится на серверах в течение 30 секунд"); return;
       }
       const r=await api("POST","/api/accounts",{username:email.value.trim(),password:pw.value,days:parseInt(days.value||"0",10)});
@@ -1009,14 +1026,15 @@ const SSUB=[["groups","Группы"],["links","Серверы по ссылке
 let BSEL=null, BDRAFT=null, BFILTER="";
 VIEWS.servers=function(){
   const sub=SUB.servers||"groups";
-  return ({groups:sGroups,links:sLinks,sources:sSources,net:vNet,pool:poolSources})[sub]?.()||sGroups();
+  return ({groups:sGroups,links:sLinks,sources:sSources,net:vNet,pool:poolSources,inventory:serverInventory})[sub]?.()||sGroups();
 };
-function bundleDraft(b){ return {id:b.id||0,name:b.name||"",slug:b.slug||"",enabled:b.enabled!==false,sort:b.sort||0,main:!!b.main,nodes:new Set(b.nodes||[]),sources:new Set(b.sources||[]),servers:new Set(b.servers||[]),order:[...(b.order||[])]}; }
-function bundleBody(d){ return {name:d.name,slug:d.slug,enabled:d.enabled,sort:d.sort,main:d.main,nodes:[...d.nodes],sources:[...d.sources],servers:[...d.servers],order:bundleTokens(d)}; }
+function bundleDraft(b){ return {id:b.id||0,name:b.name||"",slug:b.slug||"",enabled:b.enabled!==false,sort:b.sort||0,main:!!b.main,channel:b.channel_id||(b.main?"assigned":""),pool:new Set(b.pool_items||[]),nodes:new Set(b.nodes||[]),sources:new Set(b.sources||[]),servers:new Set(b.servers||[]),order:[...(b.order||[])]}; }
+function bundleBody(d){ return {name:d.name,slug:d.slug,enabled:d.enabled,sort:d.sort,main:d.main,channel_id:d.channel,pool_items:[...d.pool],nodes:[...d.nodes],sources:[...d.sources],servers:[...d.servers],order:bundleTokens(d)}; }
 const ROUTES={direct:"напрямую",panel:"через сервер с панелью",balancer:"в пул балансировщика"};
 // the items of a category in their order: what the administrator ordered, then the rest in the usual way
 function bundleTokens(d){
   const all=[]; if(d.main) all.push("main");
+  for(const id of d.pool)all.push("p:"+id);
   (CAT.nodes||[]).filter(n=>d.nodes.has(n.id)).forEach(n=>all.push("n:"+n.id));
   (CAT.sources||[]).filter(x=>d.sources.has(x.id)).forEach(x=>all.push("x:"+x.id));
   (CAT.servers||[]).filter(v=>d.servers.has(v.id)).forEach(v=>all.push("s:"+v.id));
@@ -1028,21 +1046,245 @@ function whoSees(slug){
   const key="b:"+slug;
   return {users:USERS.filter(u=>(u.sub_keys||[]).includes(key)),plans:PLANS.filter(p=>(p.subs||[]).includes(key))};
 }
+function catalogList({headers,records,searchText,cells,placeholder,addLabel,onAdd,filters=[]}){
+  const rows=h("tbody",{});
+  const query=h("input",{type:"search",class:"grow","aria-label":placeholder,placeholder,oninput:draw});
+  const filter=h("select",{"aria-label":"Категория",onchange:draw},h("option",{value:""},"Все категории"),
+    filters.map(g=>h("option",{value:g.id},g.name)));
+  function draw(){
+    const term=query.value.trim().toLowerCase(), group=filters.find(g=>g.id===filter.value);
+    const shown=records.filter(r=>searchText(r).toLowerCase().includes(term)&&(!group||group.tags.includes(r.tag)));
+    rows.replaceChildren(...shown.map(r=>h("tr",{},cells(r).map(cell=>h("td",{},cell)))),
+      ...(shown.length?[]:[h("tr",{},h("td",{colspan:headers.length,class:"hint"},"Записей не найдено"))]));
+  }
+  draw();
+  return h("div",{class:"card"},h("div",{class:"row catalog-tools"},query,filters.length?filter:null,h("button",{class:"b",onclick:onAdd},addLabel)),
+    h("div",{class:"tw"},h("table",{},h("thead",{},h("tr",{},headers.map(s=>h("th",{},s)))),rows)));
+}
+
+function routeOptions(){
+  const nodes=DATA.snapshot.nodes||[],groups=poolCategories();
+  return [...groups.map(g=>({id:"group:"+g.id,name:g.name,kind:"Категория",nodes:poolMembers(g).filter(n=>n.allowed)})),
+    ...nodes.map(n=>({id:"node:"+n.tag,name:n.name,kind:"Сервер",nodes:n.allowed?[n]:[]}))];
+}
+function routeDiagram(steps,options){
+  const stop=(kind,title,detail,missing=false)=>h("div",{class:"route-stop"+(missing?" unavailable":"")},
+    h("small",{},kind),h("b",{},title),detail?h("small",{},detail):null);
+  const stops=[stop("Вход","Клиент"),...steps.map(id=>{
+    const item=options.find(o=>o.id===id);
+    if(!item) return stop("Переход","Источник удалён","Выберите замену",true);
+    return stop(item.kind,item.name,item.kind==="Категория"?
+      (item.nodes.length?"Один из: "+item.nodes.map(n=>n.name).join(", "):"Нет доступных серверов"):
+      (item.nodes.length?item.nodes[0].server:"Исключён из пула"),!item.nodes.length);
+  }),stop("Выход","Интернет")];
+  return h("div",{class:"route-flow","aria-label":"Схема маршрута"},stops.flatMap((s,i)=>i?[h("span",{class:"route-arrow","aria-hidden":"true"},"→"),s]:[s]));
+}
+function routesPage(){
+  const routes=structuredClone(DATA.pool_routes||[]), options=routeOptions();
+  const draftHost=h("div",{});
+  function edit(route){
+    const steps=route?[...route.steps]:[];
+    const name=h("input",{"aria-label":"Название маршрута",placeholder:"Название маршрута",value:route?.name||""});
+    const body=h("div",{}), scheme=h("div",{});
+    function picker(selected){
+      const select=h("select",{"aria-label":"Сервер или категория"},h("option",{value:""},"Выберите переход"),
+        ["Категория","Сервер"].map(kind=>h("optgroup",{label:kind==="Сервер"?"Серверы":"Категории"},options.filter(o=>o.kind===kind)
+          .map(o=>h("option",{value:o.id,disabled:!o.nodes.length},o.name+(!o.nodes.length?" · недоступно":""))))));
+      select.value=selected||""; return select;
+    }
+    function draw(){
+      const add=picker("");
+      body.replaceChildren(...steps.map((id,i)=>{
+        const input=picker(id);
+        input.onchange=()=>{steps[i]=input.value;draw();};
+        const move=(label,offset)=>h("button",{class:"b s",disabled:!steps[i+offset],"aria-label":label,onclick:()=>{
+          [steps[i],steps[i+offset]]=[steps[i+offset],steps[i]]; draw();
+        }},offset<0?"↑":"↓");
+        return h("div",{class:"row route-step"},h("b",{},String(i+1)),input,move("Раньше",-1),move("Позже",1),
+          quick("Убрать",()=>{steps.splice(i,1);draw();}));
+      }),h("div",{class:"row route-step"},add,quick("Добавить переход",()=>{
+        if(!add.value) return toast("Выберите сервер или категорию",true);
+        steps.push(add.value); draw();
+      })));
+      scheme.replaceChildren(routeDiagram(steps,options));
+    }
+    draw();
+    draftHost.replaceChildren(h("div",{class:"card"},h("h2",{},route?"Изменить маршрут":"Новый маршрут"),name,
+      h("p",{class:"hint"},"Каждый переход — отдельный сервер или один доступный сервер из категории."),body,scheme,
+      quick("Сохранить маршрут",async()=>{
+        const title=name.value.trim();
+        if(!title||routes.some(r=>r!==route&&r.name.toLowerCase()===title.toLowerCase())) return toast("Введите уникальное название",true);
+        if(!steps.length||steps.some(id=>!options.find(o=>o.id===id)?.nodes.length)) return toast("Для каждого перехода нужен доступный сервер",true);
+        const next={id:route?.id||newPoolID(),name:title,steps};
+        await saveRoutes(route?routes.map(item=>item===route?next:item):[...routes,next]);
+      }),quick("Отмена",()=>draftHost.replaceChildren())));
+    name.focus();
+  }
+  const tab=SUB.routes||"list";
+  const actions=route=>h("div",{class:"row"},quick("Изменить",()=>edit(route)),quick("Удалить",async()=>{
+        if((DATA.channels||[]).some(c=>c.route===route.id))return toast("Сначала снимите маршрут с каналов",true);
+        if(!confirm("Удалить маршрут «"+route.name+"»?")) return;
+        await saveRoutes(routes.filter(item=>item!==route));
+      }));
+  const chain=r=>r.steps.map(id=>options.find(o=>o.id===id)?.name||"Источник удалён").join(" → ");
+  if(tab==="maps")return h("div",{},draftHost,routes.length?routes.map(r=>h("div",{class:"card"},h("h2",{},r.name),routeDiagram(r.steps,options),actions(r))):quick("+ Создать маршрут",()=>edit(null)));
+  return h("div",{},draftHost,catalogList({records:routes,headers:["Маршрут","Переходы",""],searchText:r=>r.name+" "+chain(r),
+    placeholder:"Поиск по маршруту или переходу",addLabel:"+ Создать маршрут",onAdd:()=>edit(null),
+    cells:r=>[h("b",{},r.name),chain(r),actions(r)]}));
+}
+
+async function saveRoutes(routes){try{await api("PUT","/api/settings",{pool_routes:routes});await load();}catch(e){toast(e.message,true);}}
+VIEWS.routes=routesPage;
+function poolCategories(){
+  return [...(DATA?.pool_sources||[]),...(DATA?.pool_categories||[])];
+}
+function poolMembers(category){
+  return (DATA.snapshot.nodes||[]).filter(n=>(category.tags||[]).includes(n.tag)||(n.sources||[]).some(id=>id===category.id||category.sources?.includes(id)));
+}
+function newPoolID(){
+  return "c"+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+}
+VIEWS["pool-categories"]=function(){
+  const groups=poolCategories(), own=DATA.pool_categories||[], target=h("div",{});
+  function edit(group){
+    const nodes=DATA.snapshot.nodes||[];
+    const title=h("input",{"aria-label":"Название категории",value:group?.name||""});
+    const checks=nodes.map(n=>h("input",{type:"checkbox",checked:group?.tags.includes(n.tag)}));
+    target.replaceChildren(h("div",{class:"card"},h("label",{},"Название категории",title),
+      nodes.map((n,i)=>h("label",{class:"row"},checks[i],n.name)),
+      quick("Сохранить",async()=>{
+        const id=group?.id||newPoolID(), name=title.value.trim();
+        const value={id,name,tags:nodes.filter((n,i)=>checks[i].checked).map(n=>n.tag)};
+        try{await api("PUT","/api/settings",{pool_categories:[...own.filter(c=>c.id!==id),value]});await load();}catch(e){toast(e.message,true);}
+      })));
+    title.focus();
+  }
+  function editNode(node){
+    const checks=own.map(group=>h("input",{type:"checkbox",checked:group.tags.includes(node.tag)}));
+    target.replaceChildren(h("div",{class:"card"},h("h2",{},node.name),
+      groups.filter(g=>!own.includes(g)&&poolMembers(g).includes(node)).map(g=>h("span",{class:"tag"},g.name)),
+      own.map((g,i)=>h("label",{class:"row"},checks[i],g.name)),
+      quick("Сохранить категории",async()=>{
+        const updated=own.map((g,i)=>({...g,tags:[...g.tags.filter(tag=>tag!==node.tag),...(checks[i].checked?[node.tag]:[])]}));
+        try{await api("PUT","/api/settings",{pool_categories:updated});await load();}catch(e){toast(e.message,true);}
+      })));
+  }
+  const perNode=h("details",{class:"card"},h("summary",{},"Категории отдельного сервера"),
+    (DATA.snapshot.nodes||[]).map(node=>h("div",{class:"row"},h("span",{class:"grow"},node.name),quick("Изменить категории",()=>editNode(node)))));
+  return h("div",{},quick("+ Создать категорию",()=>edit(null)),target,perNode,groups.map(group=>{
+    const nodes=poolMembers(group);
+    return h("details",{class:"card"},h("summary",{},group.name+" · "+nodes.length),nodeTable(nodes),own.includes(group)?quick("Изменить состав",()=>edit(group)):null);
+  }));
+};
+function channelHasNode(channel,node){
+  const pres=poolCategories();
+  if(channel.route){
+    const last=(DATA.pool_routes||[]).find(r=>r.id===channel.route)?.steps.at(-1);
+    return last==="node:"+node.tag||pres.some(g=>last==="group:"+g.id&&poolMembers(g).includes(node));
+  }
+  return (channel.tags||[]).includes(node.tag)||pres.some(g=>channel.groups?.includes(g.id)&&poolMembers(g).includes(node));
+}
+function balanceChannels(){
+  const labels=new Map([["admin","Админы"],["users","Пользователи"]]);
+  for(const c of DATA?.channels||[])labels.set(c.id,c.name);
+  return [...labels];
+}
+VIEWS.channels=function(){
+  const stored=DATA.channels||[],channels=balanceChannels().map(([id,name])=>stored.find(c=>c.id===id)||{id,name,tags:[]}),channel=channels.find(c=>c.id===SUB.channels);
+  const title=h("input",{"aria-label":"Название канала",placeholder:"Название канала",value:channel?.name||""});
+  const registration=h("select",{"aria-label":"Канал новых пользователей"},balanceChannels().map(([id,name])=>h("option",{value:id,selected:id===(SET.values.site_channel||"users")},name)));
+  const nodes=DATA.snapshot.nodes||[];
+  const custom=h("input",{type:"checkbox",checked:channel?.custom_pool,disabled:!!channel&&!["admin","users"].includes(channel.id)});
+  const route=h("select",{"aria-label":"Маршрут канала"},[["","По выбранным серверам и категориям"],...(DATA.pool_routes||[]).map(r=>[r.id,r.name])].map(([id,label])=>h("option",{value:id,selected:id===(channel?.route||"")},label)));
+  const choices=nodes.map(n=>h("input",{type:"checkbox",checked:channel?.tags?.includes(n.tag)}));
+  const groups=poolCategories(), groupChoices=groups.map(g=>h("input",{type:"checkbox",checked:channel?.groups?.includes(g.id)}));
+  const select=async()=>{
+    const name=title.value.trim();
+    if(!name||balanceChannels().some(([id,t])=>id!==channel?.id&&t.toLowerCase()===name.toLowerCase()))return toast("Введите уникальное название канала",true);
+    const id=channel?.id||newPoolID();
+    const next={...channel,id,name,route:route.value,custom_pool:custom.checked,groups:groups.filter((g,i)=>groupChoices[i].checked).map(g=>g.id),tags:nodes.filter((n,i)=>choices[i].checked).map(n=>n.tag)};
+    try{
+      SET=await api("PUT","/api/settings",{channels:[...stored.filter(c=>c.id!==id),next]});
+      toast("Канал сохранён");
+      go("channels",id);
+    }catch(e){toast(e.message,true);}
+  };
+  const members=channel?USERS.filter(u=>u.channel===channel.id):[];
+  const candidates=channel?USERS.filter(u=>u.channel!==channel.id):[];
+  const person=h("select",{"aria-label":"Пользователь"},candidates.map(u=>h("option",{value:u.name},u.nick)));
+  const assignment=channel?h("div",{class:"card"},h("h2",{},"Пользователи канала"),
+    members.map(u=>h("span",{class:"tag"},u.nick)),
+    members.length?null:h("p",{class:"hint"},"Пока никого"),
+    candidates.length?h("div",{class:"row"},person,quick("Назначить канал",async()=>{
+      try{await api("POST","/api/users/"+encodeURIComponent(person.value)+"/channel",{channel:channel.id});await load();}catch(e){toast(e.message,true);}
+    })):null):null;
+  return h("div",{},h("div",{class:"card"},h("div",{class:"row"},
+    quick("+ Новый канал",()=>go("channels","")),
+    channels.map(c=>quick(c.name,()=>go("channels",c.id)))),
+    h("h2",{},channel?"Настройки канала":"Новый канал"),title,h("label",{},"Маршрут",route),
+    channel&&["admin","users"].includes(channel.id)?h("label",{class:"row"},custom,"Выбирать серверы и категории вручную"):null,
+    h("h3",{},"Категории"),groups.map((g,i)=>h("label",{class:"row"},groupChoices[i],g.name)),
+    h("h3",{},"Отдельные серверы"),nodes.map((n,i)=>h("label",{class:"row"},choices[i],n.name)),
+    quick("Сохранить канал",select)),
+    channel?outboundControls(DATA.snapshot,channel.id==="users",channel):h("div",{class:"card"},h("h2",{},"Канал при регистрации"),h("div",{class:"row"},registration,quick("Сохранить",()=>save({site_channel:registration.value})))),assignment);
+};
+const inventoryOpen=new Set(["Пул балансировщика"]);
+function serverInventory(){
+  const blocks=[
+    ["Пул балансировщика",DATA.role==="panel"?null:poolSources()],
+    ["Серверы по ссылке для выдачи",sLinks()],
+    ["Подписки для выдачи",sSources()],
+    ["Установка и обслуживание",vNet()]
+  ];
+  return h("div",{},blocks.filter(([,body])=>body).map(([name,body])=>{
+    const section=h("details",{class:"card",open:inventoryOpen.has(name)},h("summary",{},name),body);
+    section.ontoggle=()=>{if(section.isConnected){if(section.open)inventoryOpen.add(name);else inventoryOpen.delete(name);}};
+    return section;
+  }));
+}
 function poolSources(){
-  return h("div",{},[["subscriptions","Админы"],["users_subscriptions","Пользователи"]].map(([key,title])=>{
-    const field=h("textarea",{"aria-label":"Источники — "+title},(SET.values[key]||[]).join("\n"));
-    return h("div",{class:"card"},h("h2",{},title),h("p",{class:"hint"},"Подписка или ссылка сервера на каждой строке."),field,quick("Сохранить",()=>save({[key]:lines(field.value)})));
-  }),quick("Обновить пул",()=>act("/api/refresh")));
+  const keys=[["subscriptions","Админы"],["users_subscriptions","Пользователи"]];
+  const values=SET.values, sources=[...new Set(keys.flatMap(([key])=>values[key]||[]))];
+  const editor=h("div",{});
+  function edit(source,subscription){
+    const address=h("input",{"aria-label":"Ссылка",value:source||"",placeholder:subscription?"https://…":"vless://…"});
+    const pools=keys.map(([key],i)=>h("input",{type:"checkbox",checked:source?(values[key]||[]).includes(source):i===0}));
+    async function apply(remove=false){
+      const value=address.value.trim();
+      if(!remove&&(!value||isLinkSrc(value)===subscription||!pools.some(p=>p.checked)))return toast("Проверьте ссылку и выберите пул",true);
+      if(!remove&&source!==value&&sources.includes(value))return toast("Ссылка уже в каталоге",true);
+      const updates={};
+      keys.forEach(([key],i)=>{
+        updates[key]=(values[key]||[]).filter(s=>s!==source);
+        if(!remove&&pools[i].checked)updates[key].push(value);
+      });
+      try{
+        await api("PUT","/api/settings",updates);
+        await api("POST","/api/refresh");
+        await load();
+      }catch(e){toast(e.message,true);}
+    }
+    editor.replaceChildren(h("div",{class:"card"},h("h2",{},subscription?"Подписка балансировщика":"Сервер по прямой ссылке"),address,
+      keys.map(([,label],i)=>h("label",{class:"row"},pools[i],label)),
+      quick("Сохранить",()=>apply()),quick("Отмена",()=>editor.replaceChildren()),
+      source?quick("Удалить",()=>{if(confirm("Удалить источник из пула?"))apply(true);}):null));
+    address.focus();
+  }
+  return h("div",{},h("div",{class:"row"},quick("+ Добавить подписку",()=>edit("",true)),quick("Обновить пул",()=>act("/api/refresh"))),
+    editor,catalogList({headers:["Источник","Тип","Пулы",""],records:sources,searchText:maskSrc,placeholder:"Поиск по адресу",
+      addLabel:"+ Добавить сервер",onAdd:()=>edit("",false),
+      cells:s=>[maskSrc(s),isLinkSrc(s)?"Ручной сервер":"Подписка",keys.filter(([key])=>(values[key]||[]).includes(s)).map(([,label])=>label).join(", "),quick("Изменить",()=>edit(s,!isLinkSrc(s)))]}));
 }
 function sGroups(){
   const defaults=subsPicker(CAT.default_subs,{});
+  const builtin=h("select",{"aria-label":"Канал группы Основная"},[["","Канал пользователя"],...balanceChannels()].map(([id,name])=>h("option",{value:id,selected:id===(SET.values.builtin_channel||"")},name)));
   const bs=CAT.bundles||[];
   const cur=BSEL===0?{id:0}:bs.find(b=>b.id===BSEL);
   if(cur&&(!BDRAFT||BDRAFT.id!==cur.id)) BDRAFT=bundleDraft(cur);
   const list=h("div",{class:"list"},
     h("div",{class:"tools"},h("div",{class:"row"},h("b",{class:"grow"},"Группы серверов"),h("button",{class:"b",onclick:()=>{ BSEL=0; BDRAFT=bundleDraft({sort:bs.length}); render(); }},"+ Новая"))),
     h("div",{class:"listbody"},
-      h("div",{class:"urow",style:"cursor:default;border-left-color:var(--line2)"},h("div",{},h("b",{},"Основная"),h("span",{class:"tag"},"встроенная")),h("div",{class:"muted"},"5 балансировщиков"),h("div",{class:"l2"},"есть всегда: у всех по умолчанию; состав менять нельзя")),
+      h("div",{class:"urow",style:"cursor:default;border-left-color:var(--line2)"},h("div",{},h("b",{},"Основная"),h("span",{class:"tag"},"встроенная")),h("div",{class:"muted"},"5 балансировщиков"),h("div",{class:"l2"},CAT.default_subs.includes("balancers")?"Выдаётся по умолчанию":"Выдаётся при назначении")),
       bs.map(b=>{ const w=whoSees(b.slug); return h("div",{class:"urow"+(b.id===BSEL?" sel":""),style:"border-left-color:"+(b.enabled?"var(--accent2)":"var(--line)"),onclick:()=>{ BSEL=b.id; BDRAFT=bundleDraft(b); BFILTER=""; render(); window.scrollTo(0,0); }},
         h("div",{},h("b",{},b.name),b.main?h("span",{class:"tag usr"},"5 балансировщиков"):null,b.enabled?null:h("span",{class:"tag"},"выключена")),
         h("div",{class:"muted",style:"text-align:right"},w.users.length+" чел."),
@@ -1051,7 +1293,7 @@ function sGroups(){
   let right;
   if(cur&&BDRAFT) right=groupEditor(cur);
   else right=h("div",{class:"detail"},h("div",{class:"empty"},"Выберите группу слева или создайте новую. Группа — набор серверов и подписок; доступ к ней выдаётся тарифу или конкретному человеку."));
-  return h("div",{},h("div",{class:"card"},h("h2",{},"Группы по умолчанию"),defaults.el,quick("Сохранить",async()=>{await save({user_default_subs:defaults.get()}); CAT=await api("GET","/api/catalog");render();})),h("div",{class:"split"+(cur?" hasdet":"")},list,right));
+  return h("div",{},h("div",{class:"card"},h("h2",{},"Группы по умолчанию"),defaults.el,h("label",{class:"row"},"Канал группы «Основная»",builtin),quick("Сохранить",async()=>{try{SET=await api("PUT","/api/settings",{user_default_subs:defaults.get(),builtin_channel:builtin.value});await load();}catch(e){toast(e.message,true);}})),h("div",{class:"split"+(cur?" hasdet":"")},list,right));
 }
 function groupEditor(cur){
   const d=BDRAFT, isNew=!cur.id;
@@ -1062,29 +1304,33 @@ function groupEditor(cur){
   const q=BFILTER.trim().toLowerCase();
   const nodeSub=n=>n.mode==="via"?"через основной":"ссылка";
   const svs=CAT.servers||[];
+  const pool=routeOptions();
+  const availablePool=pool.filter(x=>!d.pool.has(x.id)&&(!q||x.name.toLowerCase().includes(q)));
   const toks=bundleTokens(d);
   const tokInfo=t=>{
     const [k,r]=t.split(":"), id=parseInt(r||"0",10);
-    if(k==="main") return {label:"Основной сервер",sub:"5 балансировщиков"};
+    if(k==="p"){const item=pool.find(x=>x.id===t.slice(2));return {label:item?.name||"Источник недоступен",sub:item?.kind};}
+    if(k==="main") return {label:"Канал балансировщика",sub:(balanceChannels().find(([id])=>id===d.channel)?.[1]||"Канал пользователя")+" · 5 типов"};
     if(k==="n"){ const n=nodes.find(x=>x.id===id)||{name:"?"}; return {label:n.name,sub:nodeSub(n)}; }
     if(k==="x"){ const x=srcs.find(y=>y.id===id)||{name:"?",nodes:0}; return {label:"☰ "+x.name,sub:x.nodes+" серв."}; }
     const v=svs.find(y=>y.id===id)||{name:"?",route:"direct"}; return {label:v.name,sub:"установленный · "+(ROUTES[v.route||"direct"])};
   };
   const move=(i,dx)=>{ const a=bundleTokens(d), j=i+dx; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; d.order=a; render(); };
-  const drop=t=>{ const [k,r]=t.split(":"), id=parseInt(r||"0",10); if(k==="main") d.main=false; else if(k==="n") d.nodes.delete(id); else if(k==="x") d.sources.delete(id); else d.servers.delete(id); d.order=(d.order||[]).filter(x=>x!==t); render(); };
+  const drop=t=>{ const [k,r]=t.split(":"), id=parseInt(r||"0",10); if(k==="main"){d.main=false;d.channel="";} else if(k==="p") d.pool.delete(t.slice(2)); else if(k==="n") d.nodes.delete(id); else if(k==="x") d.sources.delete(id); else d.servers.delete(id); d.order=(d.order||[]).filter(x=>x!==t); render(); };
   const inV=svs.filter(v=>d.servers.has(v.id)), outV=svs.filter(v=>!d.servers.has(v.id)&&(!q||v.name.toLowerCase().includes(q)));
   const inN=nodes.filter(n=>d.nodes.has(n.id)), outN=nodes.filter(n=>!d.nodes.has(n.id)&&(!q||n.name.toLowerCase().includes(q)));
   const inS=srcs.filter(x=>d.sources.has(x.id)), outS=srcs.filter(x=>!d.sources.has(x.id)&&(!q||x.name.toLowerCase().includes(q)));
   const nm=h("input",{value:d.name,placeholder:"название, например VIP",oninput:e=>d.name=e.target.value});
   const sl=h("input",{value:d.slug,disabled:!isNew,placeholder:"латиница, цифры, дефис",oninput:e=>d.slug=e.target.value,title:"потом не меняется"});
   const so=h("input",{type:"number",value:d.sort,style:"width:80px",oninput:e=>d.sort=parseInt(e.target.value||"0",10)});
-  const en=h("input",{type:"checkbox",checked:d.enabled,onchange:e=>d.enabled=e.target.checked}), mn=h("input",{type:"checkbox",checked:d.main,onchange:e=>d.main=e.target.checked});
+  const en=h("input",{type:"checkbox",checked:d.enabled,onchange:e=>d.enabled=e.target.checked});
+  const channel=h("select",{"aria-label":"Канал балансировщика для выдачи",onchange:e=>{d.channel=e.target.value;d.main=!!d.channel;render();}},[["","Без балансировщика"],["assigned","Канал пользователя"],...balanceChannels()].map(([id,title])=>h("option",{value:id,selected:id===d.channel},title)));
   return h("div",{class:"detail"},
     h("div",{class:"dh",style:"padding-bottom:12px"},h("div",{class:"row"},h("button",{class:"b s back",onclick:()=>{ BSEL=null; BDRAFT=null; render(); }},"← К списку"),
       h("h2",{style:"flex:1"},isNew?"Новая группа":d.name),h("button",{class:"b s",onclick:()=>{ BSEL=null; BDRAFT=null; render(); }},"✕"))),
     h("div",{class:"db"},
       h("div",{class:"grid"},h("div",{},h("div",{class:"k"},"Название"),nm),h("div",{},h("div",{class:"k"},"Адрес"+(isNew?"":" (не меняется)")),sl),h("div",{},h("div",{class:"k"},"Порядок"),so)),
-      h("div",{class:"row"},h("label",{class:"row",style:"gap:6px"},en,"группа включена"),h("label",{class:"row",style:"gap:6px"},mn,"включает основной сервер (5 балансировщиков)")),
+      h("div",{class:"row"},h("label",{class:"row",style:"gap:6px"},en,"группа включена"),h("label",{class:"row",style:"gap:6px"},"Канал балансировщика для выдачи",channel)),
       h("div",{class:"hint"},"Без отметки «основной сервер» группа только раздаёт серверы: через неё не выдаются балансировщики. Установленные серверы (вкладка «Установленные серверы») добавляются сюда так же, как остальные; как именно сервер выдаётся (напрямую, через сервер с панелью или в пул балансировщика), выбирается у самого сервера. «В пул балансировщика» значит, что человек получает такой сервер через основные балансировщики, а не отдельной строкой."),
       h("div",{class:"sec"},h("h3",{},"В группе ("+toks.length+")"),h("span",{class:"muted"},"порядок сверху вниз: так серверы идут в приложении")),
       toks.length?h("div",{},toks.map((t,i)=>{
@@ -1096,7 +1342,8 @@ function groupEditor(cur){
       })):h("div",{class:"muted"},"пока пусто: добавьте серверы ниже"),
       h("div",{class:"sec"},h("h3",{},"Можно добавить"),h("input",{placeholder:"фильтр по названию",value:BFILTER,style:"max-width:220px",id:"bfq",oninput:e=>{ BFILTER=e.target.value; render(); const i=$("#bfq"); i.focus(); i.setSelectionRange(99,99); }})),
       h("div",{class:"mem"},outN.map(n=>addChip(n.name,nodeSub(n),()=>{ d.nodes.add(n.id); render(); })),outS.map(x=>addChip("☰ "+x.name,x.nodes+" серв.",()=>{ d.sources.add(x.id); render(); })),outV.map(v=>addChip(v.name,"установленный · "+ROUTES[v.route||"direct"],()=>{ d.servers.add(v.id); render(); })),
-        outN.length+outS.length+outV.length?null:h("span",{class:"muted"},nodes.length+srcs.length+svs.length?"всё уже в группе":"серверов ещё нет: добавьте их во вкладках «Серверы по ссылке» и «Внешние подписки»")),
+        availablePool.map(item=>addChip(item.name,item.kind,()=>{d.pool.add(item.id);render();})),
+        outN.length+outS.length+outV.length+availablePool.length?null:h("span",{class:"muted"},nodes.length+srcs.length+svs.length?"всё уже в группе":"серверов ещё нет: добавьте их во вкладках «Серверы по ссылке» и «Внешние подписки»")),
       isNew?null:h("div",{},h("div",{class:"sec"},h("h3",{},"Кто получает группу")),
         h("div",{},w.plans.length?w.plans.map(p=>h("span",{class:"chip",style:"padding-right:10px"},"тариф «"+p.name+"»")):h("span",{class:"muted"},"ни один тариф не включает группу")),
         h("div",{style:"margin-top:6px"},w.users.length?[w.users.slice(0,12).map(u=>h("span",{class:"chip",style:"padding-right:10px;cursor:pointer",onclick:()=>go("users","people",u.name)},"№"+u.id+" "+u.nick)),w.users.length>12?h("span",{class:"muted"},"и ещё "+(w.users.length-12)):null]:h("span",{class:"muted"},"сейчас её не получает ни один человек")),
@@ -1213,7 +1460,7 @@ VIEWS.settings=function(){
   return sub==="all"?setAll():vSettingsMain();
 };
 function setAll(){
-  const V=SET.values, keys=Object.keys(SET.help).filter(k=>!["subscriptions","users_subscriptions","spread_mode","stable_mode"].includes(k)).sort();
+  const V=SET.values, keys=Object.keys(SET.help).filter(k=>!["subscriptions","users_subscriptions","spread_mode","stable_mode","channels","pool_categories","pool_routes","builtin_channel"].includes(k)).sort();
   const box=h("div",{});
   const rowFor=k=>{
     const v=V[k], ov=SET.overridden.includes(k);

@@ -36,6 +36,32 @@ func TestChannelModeNames(t *testing.T) {
 	}
 }
 
+func TestCustomChannelGrantsAndPool(t *testing.T) {
+	cfg := policyCfg()
+	id := "c" + strings.Repeat("a", 32)
+	first, second := withExit(mkNode("a"), "DE"), withExit(mkNode("b"), "NL")
+	source := "https://provider.example/sub"
+	cfg.Subscriptions = []string{source}
+	second.Sources = []string{poolSourceID(source)}
+	cfg.Channels = []Channel{{ID: id, Name: "Private", Groups: []string{poolSourceID(source)}}}
+	nodes := []*Node{first, second}
+	if pool := cfg.nodesForChannel(nodes, id); len(pool) != 1 || pool[0] != second {
+		t.Fatalf("pool: %v", pool)
+	}
+	cfg.UserDefaultSubs = []string{"b:private"}
+	index := &subIndex{Bundles: map[string]*bundleInfo{"b:private": {WithMain: true, ChannelID: id}}}
+	user := User{Name: "alice", UUID: testUUID, Channel: chanUsers}
+	grants, _ := index.grants(cfg, user)
+	user.GatewayChannels = grants
+	modes := userModesOf(cfg, user)
+	if len(modes) != 5 || !user.canUseChannel(id) || user.canUseChannel(chanUsers) || modeBase(modes[4]) != modeStable {
+		t.Fatalf("modes: %v, grants: %v", modes, grants)
+	}
+	if name, mode := foldUser(modeUser(user.Name, modes[4])); name != user.Name || mode != modes[4] {
+		t.Fatalf("folded: %q, %q", name, mode)
+	}
+}
+
 func TestBuildConfigHasBothChannels(t *testing.T) {
 	cfg := policyCfg()
 	cfg.TestSecret, cfg.GatewayBase = "x", 21000

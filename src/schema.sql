@@ -79,6 +79,13 @@ CREATE TABLE IF NOT EXISTS metrics (
 );
 
 ALTER TABLE metrics ADD COLUMN IF NOT EXISTS overview JSONB;
+ALTER TABLE nodes ADD COLUMN IF NOT EXISTS catalog_only BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS pool_memberships (
+    node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+    source_id TEXT NOT NULL,
+    PRIMARY KEY (node_id, source_id)
+);
+CREATE INDEX IF NOT EXISTS pool_memberships_source_idx ON pool_memberships(source_id);
 
 -- quality data kept with the node: last speed measurements (with dates), last check, results per service
 ALTER TABLE nodes ADD COLUMN IF NOT EXISTS speed_hist JSONB NOT NULL DEFAULT '[]';
@@ -206,6 +213,8 @@ ALTER TABLE custom_nodes ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ NOT NULL
 CREATE UNIQUE INDEX IF NOT EXISTS custom_nodes_source_uniq ON custom_nodes(source_id, uniq) WHERE source_id IS NOT NULL;
 -- a category may contain the main server (its three balancers), single servers and whole sources
 ALTER TABLE bundles ADD COLUMN IF NOT EXISTS with_main BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE bundles ADD COLUMN IF NOT EXISTS channel_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE bundles ADD COLUMN IF NOT EXISTS pool_items TEXT[] NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS bundle_sources (
     bundle_id BIGINT NOT NULL REFERENCES bundles(id) ON DELETE CASCADE,
     source_id BIGINT NOT NULL REFERENCES ext_sources(id) ON DELETE CASCADE,

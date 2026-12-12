@@ -8,6 +8,7 @@ import (
 	"fmt"
 	qrcode "github.com/skip2/go-qrcode"
 	"log"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -134,7 +135,9 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	sw, _ := a.store.RecentSwitches(ctx, 20)
-	doc := map[string]any{"snapshot": a.chk.Snapshot(), "switches": sw, "ready": a.core.Ready(), "role": a.cfg.Role}
+	catalogGroups,_:=a.store.catalogCategories(ctx)
+	doc := map[string]any{"snapshot": a.chk.Snapshot(), "switches": sw, "ready": a.core.Ready(), "role": a.cfg.Role, "channels": a.cfg.channels(), "pool_categories": a.cfg.categoryList(), "pool_sources": a.cfg.poolSourceGroups(), "pool_routes": a.cfg.poolRoutes()}
+	doc["pool_sources"]=append(a.cfg.poolSourceGroups(),catalogGroups...)
 	if publicURL := a.cfg.siteBaseURL(); publicURL != "" {
 		doc["public_url"] = publicURL
 	}
@@ -184,6 +187,16 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	a.cfg.settingsMu.Lock()
 	defer a.cfg.settingsMu.Unlock()
+	for _, setting := range []string{"site_channel", "builtin_channel"} {
+		if raw, found := m[setting]; found {
+			var id string
+			_ = json.Unmarshal(raw, &id)
+			if id != "" && id != "assigned" && !a.cfg.hasChannel(id) {
+				apiErr(w, 400, fmt.Errorf("Канал не найден"))
+				return
+			}
+		}
+	}
 	for k, raw := range m {
 		if err := a.store.PutSetting(r.Context(), k, raw); err != nil {
 			apiErr(w, 500, err)
@@ -216,14 +229,15 @@ func (a *API) resetSetting(w http.ResponseWriter, r *http.Request) {
 func (a *API) afterSettings(m map[string]json.RawMessage) {
 	_, sub := m["subscriptions"]
 	_, id := m["node_identity"]
-	if sub || id {
+	_, userSub := m["users_subscriptions"]
+	if sub || userSub || id {
 		a.kick()
 	}
 	if _, ok := m["blocked_exit_countries"]; ok {
 		go a.chk.evaluate(false)
 	}
 	for key := range m {
-		if key == "node_exclusions" || strings.HasPrefix(key, "outbound_") {
+		if key == "channels" || key == "builtin_channel" || key == "user_default_subs" || key == "pool_routes" || key == "pool_categories" || key == "node_exclusions" || strings.HasPrefix(key, "outbound_") {
 			if a.chk.reconfigure != nil {
 				a.chk.reconfigure()
 			}
@@ -277,7 +291,7 @@ func newUserView(cfg *Config, u User) userView { return newUserViewB(cfg, u, nil
 
 // newUserViewB also names the bundles in the list of subscriptions.
 func newUserViewB(cfg *Config, u User, bundles map[string]string) userView {
-	v := userView{ID: u.ID, Nick: u.DisplayNick(), Name: u.Name, Enabled: u.Enabled, Gateway: modeLink(cfg, u, userModesOf(cfg, u)[0]), Channel: u.Chan(), Subscription: subURL(cfg, u.SubToken)}
+	v := userView{ID: u.ID, Nick: u.DisplayNick(), Name: u.Name, Enabled: u.Enabled, Channel: u.Chan(), Subscription: subURL(cfg, u.SubToken)}
 	if u.Expires != nil {
 		v.Expires = u.Expires.Unix()
 	}
@@ -286,7 +300,17 @@ func newUserViewB(cfg *Config, u User, bundles map[string]string) userView {
 		if k == "" {
 			k = "current"
 		}
-		v.Modes = append(v.Modes, linkView{k, "Балансировщик: " + baseTitle(modeBase(m)), modeLink(cfg, u, m)})
+		title := "Балансировщик: " + baseTitle(modeBase(m))
+		for _, ch := range cfg.channels() {
+			if ch.ID == modeChannel(m) {
+				title = ch.Name + " · " + baseTitle(modeBase(m))
+				break
+			}
+		}
+		v.Modes = append(v.Modes, linkView{k, title, modeLink(cfg, u, m)})
+	}
+	if len(v.Modes) > 0 {
+		v.Gateway = v.Modes[0].Link
 	}
 	v.OwnSubs = u.Subs
 	v.SubKeys, v.SubSource = effectiveSubs(cfg, u)
@@ -335,8 +359,15 @@ func (a *API) users(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []userView{}
 	names := a.bundleNames(r)
+	index, err := a.store.LoadSubIndex(r.Context(), a.cfg)
+	if err != nil {
+		apiErr(w, 500, err)
+		return
+	}
 	sums, _ := a.store.TrafficSummary(r.Context())
 	for _, u := range us {
+		u.GatewayChannels, _ = index.grants(a.cfg, u)
+		u.NoBalancer = len(u.GatewayChannels) == 0
 		v := newUserViewB(a.cfg, u, names)
 		if t := sums[u.Name]; t != nil {
 			v.Traffic30, v.TrafficAll = t.D30Up+t.D30Down, t.AllUp+t.AllDown
@@ -412,6 +443,10 @@ func (a *API) userChannel(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, 400, fmt.Errorf("ожидается JSON {channel: admin|users}"))
 		return
 	}
+	if !a.cfg.hasChannel(in.Channel) {
+		apiErr(w, 400, fmt.Errorf("Канал не найден"))
+		return
+	}
 	if err := a.store.SetChannel(r.Context(), r.PathValue("name"), in.Channel); err != nil {
 		apiErr(w, 400, err)
 		return
@@ -471,7 +506,7 @@ func (a *API) pin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := outboundKey(in.Mode)
-	if !slices.Contains(allModes, in.Mode) {
+	if !slices.Contains(a.cfg.modes(), in.Mode) {
 		apiErr(w, 400, fmt.Errorf("неизвестный балансировщик %q", in.Mode))
 		return
 	}
@@ -500,6 +535,26 @@ func (a *API) pin(w http.ResponseWriter, r *http.Request) {
 	raw, _ := json.Marshal(binding)
 	a.cfg.settingsMu.Lock()
 	defer a.cfg.settingsMu.Unlock()
+	if id, _, ok := customMode(in.Mode); ok {
+		channels := a.cfg.channels()
+		index := slices.IndexFunc(channels, func(ch Channel) bool { return ch.ID == id })
+		if index < 0 {
+			apiErr(w, 404, fmt.Errorf("Канал не найден"))
+			return
+		}
+		bindings := maps.Clone(channels[index].Bindings)
+		if bindings == nil {
+			bindings = map[string]outboundBinding{}
+		}
+		if binding.Node == "" {
+			delete(bindings, in.Mode)
+		} else {
+			bindings[in.Mode] = binding
+		}
+		channels[index].Bindings = bindings
+		key = "channels"
+		raw, _ = json.Marshal(channels)
+	}
 	if err := a.store.PutSetting(r.Context(), key, raw); err != nil {
 		apiErr(w, 500, err)
 		return

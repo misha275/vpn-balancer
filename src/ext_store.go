@@ -257,6 +257,9 @@ type extNode struct {
 }
 
 type bundleInfo struct {
+	ChannelID  string
+	PoolItems  []string
+	poolNodes  map[string][]*extNode
 	Slug, Name string
 	WithMain   bool
 	Nodes      []*extNode           // every external node the category may send through the main server (for the gateway)
@@ -282,21 +285,30 @@ func (s *Store) LoadSubIndex(ctx context.Context, cfg *Config) (*subIndex, error
 		}
 	}
 	nodes := map[int64]*extNode{}
-	rows, err := s.pool.Query(ctx, `SELECT c.id,c.name,c.link,c.mode FROM custom_nodes c LEFT JOIN ext_sources e ON e.id=c.source_id WHERE c.enabled AND (c.source_id IS NULL OR e.enabled)`)
+	projected := map[string]*extNode{}
+	sourceIDs := map[string]string{}
+	rows, err := s.pool.Query(ctx, `SELECT c.id,c.name,c.link,c.mode,COALESCE(c.source_id,0) FROM custom_nodes c LEFT JOIN ext_sources e ON e.id=c.source_id WHERE c.enabled AND (c.source_id IS NULL OR e.enabled)`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		n := &extNode{}
-		if err := rows.Scan(&n.ID, &n.Name, &n.Link, &n.Mode); err != nil {
+		var source int64
+		if err := rows.Scan(&n.ID, &n.Name, &n.Link, &n.Mode, &source); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		nodes[n.ID] = n
+		id := catalogNodeID(n.ID)
+		projected[id] = n
+		sourceIDs[id] = "manual"
+		if source != 0 {
+			sourceIDs[id] = catalogSourcePrefix + strconv.FormatInt(source, 10)
+		}
 	}
 	rows.Close()
 	byID := map[int64]*bundleInfo{}
-	br, err := s.pool.Query(ctx, `SELECT id,slug,name,with_main,COALESCE(item_order,'{}') FROM bundles WHERE enabled ORDER BY sort,id`)
+	br, err := s.pool.Query(ctx, `SELECT id,slug,name,with_main,COALESCE(item_order,'{}'),channel_id,pool_items FROM bundles WHERE enabled ORDER BY sort,id`)
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +316,7 @@ func (s *Store) LoadSubIndex(ctx context.Context, cfg *Config) (*subIndex, error
 		var id int64
 		b := &bundleInfo{}
 		b.srcNodes = map[int64][]*extNode{}
-		if err := br.Scan(&id, &b.Slug, &b.Name, &b.WithMain, &b.Order); err != nil {
+		if err := br.Scan(&id, &b.Slug, &b.Name, &b.WithMain, &b.Order, &b.ChannelID, &b.PoolItems); err != nil {
 			br.Close()
 			return nil, err
 		}
@@ -383,16 +395,64 @@ func (s *Store) LoadSubIndex(ctx context.Context, cfg *Config) (*subIndex, error
 		}
 	}
 	vr.Close()
+	var pool []*Node
+	for _, b := range ix.Bundles {
+		if len(b.PoolItems) == 0 {
+			continue
+		}
+		if pool == nil {
+			pool, err = s.activeNodes(ctx, cfg.NodeGrace, true)
+			if err != nil {
+				return nil, err
+			}
+			if pool == nil {
+				pool = []*Node{}
+			}
+		}
+		b.poolNodes = map[string][]*extNode{}
+		for _, ref := range b.PoolItems {
+			match := cfg.matchesRouteStep(ref)
+			for _, n := range pool {
+				if n.GatewayOnly || !n.balancerAllowed(cfg) {
+					continue
+				}
+				if source, ok := sourceIDs[n.ID]; ok {
+					n.Sources = []string{source}
+				}
+				if !match(n) {
+					continue
+				}
+				ext := projected[n.ID]
+				if ext == nil {
+					if n.CatalogOnly {
+						continue
+					}
+					ext = &extNode{Name: n.Name, Link: n.Link, Mode: modeDirect}
+				}
+				b.poolNodes[ref] = append(b.poolNodes[ref], ext)
+				if ext.Mode == modeVia {
+					b.Nodes = append(b.Nodes, ext)
+				}
+			}
+		}
+	}
 	return ix, nil
 }
 
 // access says whether the user may use the main server (its balancers) and which external servers must go through it.
-func (ix *subIndex) access(cfg *Config, u User) (main bool, via []int64) {
+func (b *bundleInfo) channel(u User) string {
+	if b.ChannelID == "" || b.ChannelID == "assigned" {
+		return u.Chan()
+	}
+	return b.ChannelID
+}
+
+func (ix *subIndex) grants(cfg *Config, u User) (channels []string, via []int64) {
 	keys, _ := effectiveSubs(cfg, u)
 	seen := map[int64]bool{}
 	for _, k := range keys {
 		if k == subBalancers || k == subAll {
-			main = true
+			channels = append(channels, cfg.builtinChannel(u))
 			continue
 		}
 		b := ix.Bundles[k]
@@ -400,7 +460,7 @@ func (ix *subIndex) access(cfg *Config, u User) (main bool, via []int64) {
 			continue
 		}
 		if b.WithMain {
-			main = true
+			channels = append(channels, b.channel(u))
 		}
 		for _, n := range b.Nodes {
 			if n.Mode == modeVia && !seen[n.ID] {
@@ -410,7 +470,12 @@ func (ix *subIndex) access(cfg *Config, u User) (main bool, via []int64) {
 		}
 	}
 	sort.Slice(via, func(i, j int) bool { return via[i] < via[j] })
-	return main, via
+	return dedupe(channels), via
+}
+
+func (ix *subIndex) access(cfg *Config, u User) (bool, []int64) {
+	channels, via := ix.grants(cfg, u)
+	return len(channels) > 0, via
 }
 
 func containsID(l []int64, id int64) bool {
@@ -429,6 +494,9 @@ func (b *bundleInfo) items() []string {
 	var all []string
 	if b.WithMain {
 		all = append(all, "main")
+	}
+	for _, ref := range dedupe(b.PoolItems) {
+		all = append(all, "p:"+ref)
 	}
 	for _, n := range b.single {
 		all = append(all, "n:"+strconv.FormatInt(n.ID, 10))
@@ -479,10 +547,18 @@ func (ix *subIndex) lines(cfg *Config, u User, slug string) (name string, out []
 		id, _ := strconv.ParseInt(ref, 10, 64)
 		switch kind {
 		case "main":
-			out = append(out, RenderBalancers(cfg, &u)...)
+			assigned := u
+			assigned.Channel = b.channel(u)
+			out = append(out, RenderBalancers(cfg, &assigned)...)
 		case "n":
 			if n := byID[id]; n != nil {
 				out = append(out, nodeLine(n))
+			}
+		case "p":
+			for _, n := range b.poolNodes[ref] {
+				if n.Link != "" {
+					out = append(out, nodeLine(n))
+				}
 			}
 		case "x":
 			for _, n := range b.srcNodes[id] {
@@ -509,9 +585,9 @@ func prepareUsers(cfg *Config, ix *subIndex, us []User) ([]User, []ExtNode) {
 	used := map[int64]bool{}
 	out := make([]User, 0, len(us))
 	for _, u := range us {
-		main, via := ix.access(cfg, u)
-		u.NoBalancer, u.Via = !main, via
-		if !main && len(via) == 0 {
+		channels, via := ix.grants(cfg, u)
+		u.GatewayChannels, u.NoBalancer, u.Via = channels, len(channels) == 0, via
+		if len(channels) == 0 && len(via) == 0 {
 			continue
 		}
 		for _, id := range via {
@@ -587,8 +663,8 @@ func (c *Config) extSig() string {
 func viaSig(us []User) string {
 	var parts []string
 	for _, u := range us {
-		if u.NoBalancer || len(u.Via) > 0 {
-			parts = append(parts, fmt.Sprintf("%s:%v:%v", u.Name, u.NoBalancer, u.Via))
+		if u.NoBalancer || len(u.Via) > 0 || len(u.GatewayChannels) > 0 {
+			parts = append(parts, fmt.Sprintf("%s:%v:%v:%v", u.Name, u.NoBalancer, u.Via, u.GatewayChannels))
 		}
 	}
 	sort.Strings(parts)

@@ -40,8 +40,8 @@ func (c *Config) getUsersSubscriptions() []string {
 func (c *Config) getSiteChannel() string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	if c.SiteChannel == chanAdmin {
-		return chanAdmin
+	if c.SiteChannel == chanAdmin || channelID.MatchString(c.SiteChannel) {
+		return c.SiteChannel
 	}
 	return chanUsers
 }
@@ -85,6 +85,7 @@ type settingDef struct {
 
 func init() {
 	settingDefs = append(settingDefs, outboundSettings()...)
+	settingDefs = append(settingDefs, channelsSetting(), categoriesSetting(), routesSetting(), builtinChannelSetting())
 }
 
 func httpURLs(vals []string, name string, min, max int) error {
@@ -286,14 +287,14 @@ var settingDefs = []settingDef{
 				return nil, fmt.Errorf("site_channel: нужна строка")
 			}
 			v = strings.ToLower(strings.TrimSpace(v))
-			if v != chanAdmin && v != chanUsers {
+			if v != chanAdmin && v != chanUsers && !channelID.MatchString(v) {
 				return nil, fmt.Errorf("site_channel: users или admin")
 			}
 			return func(c *Config) { c.SiteChannel = v }, nil
 		},
 		get: func(c *Config) any {
-			if c.SiteChannel == chanAdmin {
-				return chanAdmin
+			if c.SiteChannel == chanAdmin || channelID.MatchString(c.SiteChannel) {
+				return c.SiteChannel
 			}
 			return chanUsers
 		},

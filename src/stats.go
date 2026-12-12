@@ -16,9 +16,10 @@ type Collector struct {
 	core *Core
 	logs *LogRing // console of the controller
 
-	interval     time.Duration
-	onSpread     func(int64) // traffic of the "by traffic" mode since the previous report (set by main)
-	onUserSpread func(int64)
+	interval       time.Duration
+	onSpread       func(int64) // traffic of the "by traffic" mode since the previous report (set by main)
+	onUserSpread   func(int64)
+	onCustomSpread func(string, int64)
 
 	mu      sync.RWMutex
 	hist    []SysSample
@@ -119,6 +120,13 @@ func (c *Collector) Sample(ctx context.Context, keep bool) {
 		}
 		if c.onUserSpread != nil && gs.ModeBytes[modeUserSpread] > 0 {
 			c.onUserSpread(gs.ModeBytes[modeUserSpread])
+		}
+		if c.onCustomSpread != nil {
+			for mode, n := range gs.ModeBytes {
+				if _, kind, ok := customMode(mode); ok && kind == modeSpread && n > 0 {
+					c.onCustomSpread(mode, n)
+				}
+			}
 		}
 		foldGW(&gs) // a gateway older than the controller reports "alice~speed" as a separate user
 		dt := now.Sub(c.prevTot.at).Seconds()

@@ -76,6 +76,8 @@ func (c *Checker) decideSpreadLocked(mode string, best, cur *NodeState, now time
 	last := c.spreadRot
 	if mode == modeUserSpread {
 		last = c.userSpreadRot
+	} else if mode != modeSpread {
+		last = c.customSpreadRot[mode]
 	}
 	if best.Node.ID == cur.Node.ID || now.Sub(last) < c.cfg.getSpreadInterval() {
 		return nil, ""

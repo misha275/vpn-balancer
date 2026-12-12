@@ -88,8 +88,8 @@ func RenderBalancers(cfg *Config, u *User) []string {
 func RenderSub(cfg *Config, u *User, nodes []*Node) []string {
 	lines := RenderBalancers(cfg, u)
 	var ns []*Node
-	for _, n := range channelNodes(nodes, u.Chan()) {
-		if n.Allowed(cfg) {
+	for _, n := range cfg.nodesForChannel(nodes, u.Chan()) {
+		if !n.GatewayOnly && n.balancerAllowed(cfg) {
 			ns = append(ns, n)
 		}
 	}
@@ -186,19 +186,23 @@ func (s *SubServer) Handler() http.Handler {
 			add := func(kind string) bool { // appends the lines of one subscription; false = temporary failure
 				switch {
 				case kind == subBalancers:
-					lines = append(lines, RenderBalancers(s.cfg, u)...)
+					assigned := *u
+					assigned.Channel = s.cfg.builtinChannel(*u)
+					lines = append(lines, RenderBalancers(s.cfg, &assigned)...)
 				case kind == subServers:
 					lines = append(lines, s.cfg.remoteLinks(*u, "endnode")...)
 				case reServerKey.MatchString(kind):
 					id, _ := strconv.ParseInt(kind[len(serverPrefix):], 10, 64)
 					lines = append(lines, s.cfg.remoteLinksFor(*u, "", id)...)
 				case kind == subAll:
-					nodes, err := s.store.ActiveNodes(ctx, s.cfg.NodeGrace)
+					nodes, err := s.store.activeCatalogNodes(ctx, s.cfg)
 					if err != nil {
 						log.Printf("sub: nodes: %v", err)
 						return false
 					}
-					lines = append(lines, RenderSub(s.cfg, u, nodes)...)
+					assigned := *u
+					assigned.Channel = s.cfg.builtinChannel(*u)
+					lines = append(lines, RenderSub(s.cfg, &assigned, nodes)...)
 				case strings.HasPrefix(kind, bundlePrefix):
 					name, ls, ok := ix.lines(s.cfg, *u, kind[len(bundlePrefix):])
 					if !ok {

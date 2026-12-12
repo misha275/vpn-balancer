@@ -24,7 +24,7 @@ import (
 )
 
 // appVersion is written into backup names and files (kept equal to the VERSION file; a test checks it).
-const appVersion = "3.14.1"
+const appVersion = "3.14.2"
 
 const (
 	backupFormat   = "vpnb-backup"

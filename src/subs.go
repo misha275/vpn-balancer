@@ -111,7 +111,7 @@ func (s *Subs) Refresh(ctx context.Context) {
 			continue
 		}
 		s.fails[sc.pool+u] = 0
-		if err := s.store.UpsertNodesPool(ctx, nodes, redact(u), sc.pool); err != nil {
+		if err := s.store.upsertPoolSource(ctx, nodes, redact(u), sc.pool, poolSourceID(u)); err != nil {
 			log.Printf("subs: store: %v", err)
 			continue
 		}

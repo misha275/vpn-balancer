@@ -232,10 +232,15 @@ func (a *API) bundleSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if b.ChannelID != "" && b.ChannelID != "assigned" && !a.cfg.hasChannel(b.ChannelID) {
+		apiErr(w, 400, fmt.Errorf("Канал не найден"))
+		return
+	}
 	if _, err := a.store.SaveBundle(r.Context(), b); err != nil {
 		a.fail(w, err)
 		return
 	}
+	a.kick()
 	a.catalogGet(w, r)
 }
 

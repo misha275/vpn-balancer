@@ -32,8 +32,9 @@ type User struct {
 	PlanSubs []string // subscriptions of that plan (nil = default)
 
 	// set by prepareUsers for the gateway (not stored)
-	NoBalancer bool    // may not use the balancers of the main server (only external servers through it)
-	Via        []int64 // external servers whose traffic goes through the gateway for this user
+	NoBalancer      bool     // may not use the balancers of the main server (only external servers through it)
+	GatewayChannels []string // effective channel grants, nil for callers without subscription context
+	Via             []int64  // external servers whose traffic goes through the gateway for this user
 
 	SubFetched *time.Time // last time the subscription was downloaded
 	SubFetches int64
@@ -106,6 +107,10 @@ func (s *Store) UpsertNodes(ctx context.Context, nodes []*Node, source string) e
 
 // UpsertNodesPool is UpsertNodes for the subscription list of a channel: the node is marked as seen in that pool.
 func (s *Store) UpsertNodesPool(ctx context.Context, nodes []*Node, source, pool string) error {
+	return s.upsertPoolSource(ctx, nodes, source, pool, "")
+}
+
+func (s *Store) upsertPoolSource(ctx context.Context, nodes []*Node, source, pool, sourceID string) error {
 	b := &pgx.Batch{}
 	col := "seen_admin"
 	if pool == chanUsers {
@@ -117,24 +122,36 @@ func (s *Store) UpsertNodesPool(ctx context.Context, nodes []*Node, source, pool
 			ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, last_seen=now(), source=EXCLUDED.source, link=EXCLUDED.link, `+col+`=now()`,
 			n.ID, n.Name, n.Type, n.Server, n.Port, n.Outbound, source, n.Link)
 	}
+	if sourceID != "" {
+		b.Queue(`DELETE FROM pool_memberships WHERE source_id=$1`, sourceID)
+		for _, n := range nodes {
+			b.Queue(`INSERT INTO pool_memberships (node_id,source_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, n.ID, sourceID)
+		}
+	}
 	br := s.pool.SendBatch(ctx, b)
 	defer br.Close()
-	for range nodes {
+	for range b.Len() {
 		if _, err := br.Exec(); err != nil {
 			return err
 		}
 	}
-	return nil
+	return br.Close()
 }
 
 // ActiveNodes returns nodes seen in any subscription within the grace period.
 // A failed subscription download does not touch last_seen, so its nodes
 // stay in the pool until the grace period ends.
 func (s *Store) ActiveNodes(ctx context.Context, grace time.Duration) ([]*Node, error) {
+	return s.activeNodes(ctx, grace, false)
+}
+
+func (s *Store) activeNodes(ctx context.Context, grace time.Duration, includeCatalog bool) ([]*Node, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id,name,type,server,port,outbound,link,exit_ip,exit_country,exit_checked,speed_hist,speed_try_at,speed_err,check_at,svc,
-		COALESCE(seen_admin > $1, false), COALESCE(seen_users > $1, false) FROM nodes WHERE last_seen > $1 ORDER BY id`,
-		time.Now().Add(-grace))
+		COALESCE(seen_admin > $1, false), COALESCE(seen_users > $1, false),
+		ARRAY(SELECT source_id FROM pool_memberships WHERE node_id=nodes.id ORDER BY source_id),catalog_only,source LIKE 'server:%'
+		FROM nodes WHERE last_seen > $1 AND ($2 OR NOT catalog_only) ORDER BY id`,
+		time.Now().Add(-grace), includeCatalog)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +161,7 @@ func (s *Store) ActiveNodes(ctx context.Context, grace time.Duration) ([]*Node, 
 		n := &Node{}
 		var hist, svc []byte
 		if err := rows.Scan(&n.ID, &n.Name, &n.Type, &n.Server, &n.Port, &n.Outbound, &n.Link, &n.ExitIP, &n.ExitCountry, &n.ExitChecked,
-			&hist, &n.SpeedTry, &n.SpeedErr, &n.CheckAt, &svc, &n.InAdmin, &n.InUsers); err != nil {
+			&hist, &n.SpeedTry, &n.SpeedErr, &n.CheckAt, &svc, &n.InAdmin, &n.InUsers, &n.Sources, &n.CatalogOnly, &n.GatewayOnly); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal(hist, &n.SpeedHist)
@@ -600,7 +617,7 @@ func CleanNick(n string) (string, error) {
 
 // SetChannel moves a user to a channel of the balancer ("admin" or "users").
 func (s *Store) SetChannel(ctx context.Context, name, ch string) error {
-	if ch != chanAdmin && ch != chanUsers {
+	if ch != chanAdmin && ch != chanUsers && !channelID.MatchString(ch) {
 		return errors.New("канал: admin или users")
 	}
 	t, err := s.pool.Exec(ctx, `UPDATE users SET channel=$2 WHERE name=$1`, name, ch)

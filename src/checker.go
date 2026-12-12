@@ -139,10 +139,11 @@ type Checker struct {
 	modeCnt  map[string]int
 
 	// mode "by traffic" (checker_spread.go)
-	spreadLoad    map[string]float64 // node id -> traffic carried lately (decays with time)
-	spreadAt      time.Time          // when spreadLoad was decayed last
-	spreadRot     time.Time          // when the node of the mode was changed last
-	userSpreadRot time.Time
+	spreadLoad      map[string]float64 // node id -> traffic carried lately (decays with time)
+	spreadAt        time.Time          // when spreadLoad was decayed last
+	spreadRot       time.Time          // when the node of the mode was changed last
+	userSpreadRot   time.Time
+	customSpreadRot map[string]time.Time
 }
 
 func NewChecker(cfg *Config, st *Store, core *Core, n *Notifier) *Checker {
@@ -728,7 +729,7 @@ func (c *Checker) evaluate(cycle bool) {
 		n            *Node
 	}
 	var picks []pick
-	for _, m := range balModes {
+	for _, m := range c.cfg.modes()[1:] {
 		if n, r := c.decideModeLocked(m, cycle); n != nil {
 			picks = append(picks, pick{m, r, n})
 		}
@@ -777,8 +778,8 @@ func (c *Checker) reconcileSelector() {
 	c.evalMu.Lock()
 	defer c.evalMu.Unlock()
 	c.mu.RLock()
-	tags := make(map[string]string, len(allModes))
-	for _, mode := range allModes {
+	tags := make(map[string]string, len(c.cfg.modes()))
+	for _, mode := range c.cfg.modes() {
 		id := c.modeCur[mode]
 		if mode == "" {
 			id = c.current
@@ -800,6 +801,7 @@ func (c *Checker) reconcileSelector() {
 }
 
 type NodeView struct {
+	Sources     []string          `json:"sources,omitempty"`
 	Tag         string            `json:"tag"`
 	Name        string            `json:"name"`
 	Server      string            `json:"server"`
@@ -883,7 +885,7 @@ func (c *Checker) Snapshot() Snapshot {
 	for id, st := range c.states {
 		excluded := c.cfg.excluded(st.Node)
 		s.Nodes = append(s.Nodes, NodeView{
-			Tag: st.Node.Tag(), Name: st.Node.Name, Server: st.Node.Server, Type: st.Node.Type,
+			Tag: st.Node.Tag(), Name: st.Node.Name, Server: st.Node.Server, Type: st.Node.Type, Sources: st.Node.Sources,
 			Score: st.score, LatencyMS: st.ewma, SuccessRate: st.sr, JitterMS: st.jitter,
 			SpeedKbps: st.speedKbps, SpeedHist: append([]SpeedPoint(nil), st.speedHist...), SpeedErr: st.speedErr,
 			SpeedAt: unixOrZero(st.speedAt()), SpeedTry: unixOrZero(st.speedTry), CheckAt: unixOrZero(st.checkAt), Services: copySvc(st.svc),
@@ -997,7 +999,7 @@ func (c *Checker) ForceGeo(ctx context.Context) {
 // modesOn lists the extra modes that are on the node (c.mu is held).
 func (c *Checker) modesOn(id string) []string {
 	var out []string
-	for _, m := range balModes {
+	for _, m := range c.cfg.modes()[1:] {
 		if c.modeCur[m] == id {
 			out = append(out, m)
 		}

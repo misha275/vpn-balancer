@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -49,6 +50,9 @@ var userChanModes = []string{modeUser0, modeUserSpd, modeUserPing, modeUserSprea
 
 // modeChannel is the channel a mode belongs to.
 func modeChannel(mode string) string {
+	if id, _, ok := customMode(mode); ok {
+		return id
+	}
 	if mode == modeUser0 || strings.HasPrefix(mode, "u-") {
 		return chanUsers
 	}
@@ -57,6 +61,9 @@ func modeChannel(mode string) string {
 
 // modeBase is the kind of the mode without the channel: "u-speed" -> "speed", "u" -> "" (the main one).
 func modeBase(mode string) string {
+	if _, kind, ok := customMode(mode); ok {
+		return kind
+	}
 	switch mode {
 	case modeUser0:
 		return ""
@@ -74,6 +81,9 @@ func modeBase(mode string) string {
 
 // Chan is the channel of the user ("admin" unless it is set to "users").
 func (u User) Chan() string {
+	if channelID.MatchString(u.Channel) {
+		return u.Channel
+	}
 	if u.Channel == chanUsers {
 		return chanUsers
 	}
@@ -82,6 +92,13 @@ func (u User) Chan() string {
 
 // chanModes are the modes of one channel that people see, main first: "spread" only when it is switched on.
 func chanModes(cfg *Config, ch string) []string {
+	if channelID.MatchString(ch) {
+		out := make([]string, 0, len(channelKinds))
+		for _, kind := range channelKinds {
+			out = append(out, channelMode(ch, kind))
+		}
+		return out
+	}
 	if ch == chanUsers {
 		return userChanModes
 	}
@@ -92,12 +109,23 @@ func chanModes(cfg *Config, ch string) []string {
 func linkModes(cfg *Config) []string { return chanModes(cfg, chanAdmin) }
 
 // userModesOf are the modes whose links a user gets (his channel's).
-func userModesOf(cfg *Config, u User) []string { return chanModes(cfg, u.Chan()) }
+func userModesOf(cfg *Config, u User) []string {
+	if u.NoBalancer {
+		return nil
+	}
+	if u.GatewayChannels == nil {
+		return chanModes(cfg, u.Chan())
+	}
+	var modes []string
+	for _, ch := range u.GatewayChannels {
+		modes = append(modes, chanModes(cfg, ch)...)
+	}
+	return modes
+}
 
 // panelModes are the modes the panel shows, including the users' channel on the shared pool.
 func panelModes(cfg *Config) []string {
-	m := append([]string(nil), linkModes(cfg)...)
-	return append(m, userChanModes...)
+	return cfg.modes()
 }
 
 func modeTitle(mode string) string {
@@ -140,6 +168,11 @@ func modeUser(name, mode string) string {
 
 // foldUser maps the user name seen in the gateway logs back to the real user and the mode.
 func foldUser(name string) (base, mode string) {
+	if i := strings.LastIndexByte(name, '~'); i > 0 {
+		if _, _, ok := customMode(name[i+1:]); ok {
+			return name[:i], name[i+1:]
+		}
+	}
 	if i := strings.LastIndex(name, "~x"); i > 0 && i+2 < len(name) {
 		digits := name[i+2:]
 		ok := true
@@ -199,12 +232,22 @@ func modeLinks(cfg *Config, u User) []string {
 func modeUsers(users []User, mode string) []string {
 	out := make([]string, 0, len(users))
 	for _, u := range users {
-		if u.NoBalancer || u.Chan() != modeChannel(mode) {
+		if !u.canUseChannel(modeChannel(mode)) {
 			continue
 		}
 		out = append(out, modeUser(u.Name, mode))
 	}
 	return out
+}
+
+func (u User) canUseChannel(id string) bool {
+	if u.NoBalancer {
+		return false
+	}
+	if u.GatewayChannels != nil {
+		return slices.Contains(u.GatewayChannels, id)
+	}
+	return id == u.Chan()
 }
 
 // channelNodes are the nodes of the pool of a channel (see Checker.inPool): the users' channel sees only the nodes of
@@ -219,7 +262,22 @@ func channelNodes(nodes []*Node, ch string) []*Node {
 	}
 	var out []*Node
 	for _, n := range nodes {
+		if n.CatalogOnly{continue}
 		if (ch == chanUsers && (n.InUsers || !own)) || (ch != chanUsers && (n.InAdmin || !n.InUsers)) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func (c *Config) nodesForChannel(nodes []*Node, ch string) []*Node {
+	if !c.explicitPool(ch) {
+		return channelNodes(nodes, ch)
+	}
+	member := c.channelMembership(ch)
+	var out []*Node
+	for _, n := range nodes {
+		if member(n) {
 			out = append(out, n)
 		}
 	}

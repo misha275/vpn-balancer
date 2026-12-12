@@ -14,13 +14,16 @@ import (
 
 // Node is one upstream proxy converted to a sing-box outbound.
 type Node struct {
-	ID       string // sha1 of canonical outbound JSON (stable across renames)
-	Name     string
-	Type     string
-	Server   string
-	Port     int
-	UDP      bool // UDP-based protocol: TCP pre-check is skipped
-	Outbound map[string]any
+	GatewayOnly bool
+	CatalogOnly bool
+	Sources     []string
+	ID          string // sha1 of canonical outbound JSON (stable across renames)
+	Name        string
+	Type        string
+	Server      string
+	Port        int
+	UDP         bool // UDP-based protocol: TCP pre-check is skipped
+	Outbound    map[string]any
 
 	InAdmin bool // seen in the subscriptions of the operator's pool
 	InUsers bool // seen in the subscriptions of the users' pool

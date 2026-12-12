@@ -155,7 +155,9 @@ func (c *Core) cfgPath() string { return filepath.Join(c.cfg.WorkDir, "config.js
 func fingerprint(nodes []*Node, users []User) string {
 	ids := make([]string, 0, len(nodes))
 	for _, n := range nodes {
-		ids = append(ids, n.ID+":"+nodePool(n))
+		config:=""
+		if n.CatalogOnly {raw,_:=json.Marshal(n.Outbound);config=fmt.Sprintf(":%x",sha256.Sum256(raw))}
+		ids = append(ids, n.ID+":"+nodePool(n)+":"+strings.Join(n.Sources, ",")+config)
 	}
 	sort.Strings(ids) // order of the DB result must not cause needless reloads
 	h := sha256.New()
@@ -182,7 +184,8 @@ func (c *Core) policySig(nodes []*Node) string {
 	}
 	sort.Strings(allowed)
 	rules, _ := json.Marshal(c.cfg.getRules())
-	h := sha256.Sum256([]byte(strings.Join(allowed, ",") + "|" + string(rules) + "|" + c.cfg.getDefaultAction()))
+	pools, _ := json.Marshal([]any{c.cfg.channels(), c.cfg.categoryList(), c.cfg.poolSourceGroups(), c.cfg.poolRoutes()})
+	h := sha256.Sum256([]byte(strings.Join(allowed, ",") + "|" + string(rules) + "|" + c.cfg.getDefaultAction() + "|" + string(pools)))
 	return hex.EncodeToString(h[:8])
 }
 
@@ -530,6 +533,10 @@ func (c *Core) Select(tag string) error { return c.SelectMode("", tag) }
 
 // SelectMode moves the selector of a balancer mode ("" = the main one).
 func (c *Core) SelectMode(mode, tag string) error {
+	id := modeChannel(mode)
+	if _, routed := c.cfg.routeForChannel(id); routed {
+		tag = routeNodeTag(id, tag)
+	}
 	_, err := c.api("PUT", "/proxies/"+modeTag(mode), map[string]string{"name": tag})
 	return err
 }
@@ -547,6 +554,7 @@ func (c *Core) SelectedMode(mode string) (string, error) {
 	if err := json.Unmarshal(data, &r); err != nil {
 		return "", err
 	}
+	r.Now = strings.TrimPrefix(r.Now, "chain-"+modeChannel(mode)+"-")
 	return r.Now, nil
 }
 
@@ -588,17 +596,27 @@ func buildConfig(cfg *Config, nodes []*Node, users []User, def string, exclusion
 		extByID[e.ID] = e
 		outbounds = append(outbounds, e.Outbound)
 	}
-	byChannel := map[string][]*Node{
-		chanAdmin: channelNodes(nodes, chanAdmin),
-		chanUsers: channelNodes(nodes, chanUsers),
+	modes := cfg.modes()
+	routed, routeReady := map[string]bool{}, map[string]bool{}
+	for _, ch := range cfg.channels() {
+		if route, ok := cfg.routeForChannel(ch.ID); ok {
+			routed[ch.ID] = true
+			chain, ready := cfg.compileChannelRoute(ch.ID, route, nodes, exclusions)
+			routeReady[ch.ID] = ready
+			outbounds = append(outbounds, chain...)
+		}
 	}
-	selectors := make(map[string]bool, len(allModes))
+	selectors := make(map[string]bool, len(modes))
 	mainDefault := def
-	for _, mode := range allModes {
+	for _, mode := range modes {
+		channel := modeChannel(mode)
+		if routed[channel] && !routeReady[channel] {
+			continue
+		}
 		b := bindings[mode]
 		var tags []string
 		var boundTag string
-		for _, n := range byChannel[modeChannel(mode)] {
+		for _, n := range cfg.nodesForChannel(nodes, modeChannel(mode)) {
 			if n.exclusion(exclusions) != "" || !n.Allowed(cfg) || (b.Policy == policyManual && n.ID != b.Node) {
 				continue
 			}
@@ -633,6 +651,12 @@ func buildConfig(cfg *Config, nodes []*Node, users []User, def string, exclusion
 			mainDefault = d
 		}
 		selectors[mode] = true
+		if routed[channel] {
+			for i, tag := range tags {
+				tags[i] = routeNodeTag(channel, tag)
+			}
+			d = routeNodeTag(channel, d)
+		}
 		outbounds = append(outbounds, map[string]any{"type": "selector", "tag": modeTag(mode), "outbounds": tags, "default": d})
 	}
 	hasProxy := selectors[""]
@@ -673,9 +697,18 @@ func buildConfig(cfg *Config, nodes []*Node, users []User, def string, exclusion
 	}
 	// the extra balancer modes get their own copy of the rules (first match wins, so they go before the common ones)
 	if anyBalancerUser(users) {
-		for _, m := range balModes {
+		if routed[chanAdmin] && !selectors[""] {
+			if mu := modeUsers(users, ""); len(mu) > 0 {
+				rules = append(rules, map[string]any{"inbound": []string{"vless-in"}, "auth_user": mu, "action": "reject"})
+			}
+		}
+		for _, m := range modes[1:] {
 			mu := modeUsers(users, m)
 			if len(mu) == 0 {
+				continue
+			}
+			if routed[modeChannel(m)] && !selectors[m] {
+				rules = append(rules, map[string]any{"inbound": []string{"vless-in"}, "auth_user": mu, "action": "reject"})
 				continue
 			}
 			if !selectors[m] && !hasProxy && bindings[m].Policy != policyManual {
@@ -697,7 +730,7 @@ func buildConfig(cfg *Config, nodes []*Node, users []User, def string, exclusion
 		if hasProxy {
 			final = "proxy"
 		}
-		for _, m := range balModes {
+		for _, m := range modes[1:] {
 			if mu := modeUsers(users, m); selectors[m] && len(mu) > 0 {
 				rules = append(rules, map[string]any{"inbound": []string{"vless-in"}, "auth_user": mu, "outbound": modeTag(m)})
 			}
@@ -722,8 +755,8 @@ func buildConfig(cfg *Config, nodes []*Node, users []User, def string, exclusion
 		var vu []any
 		for _, u := range users {
 			if !u.NoBalancer {
-				for _, m := range allModes {
-					if modeChannel(m) != u.Chan() {
+				for _, m := range modes {
+					if !u.canUseChannel(modeChannel(m)) {
 						continue
 					}
 					vu = append(vu, map[string]any{"name": modeUser(u.Name, m), "uuid": modeUUID(u.UUID, m), "flow": "xtls-rprx-vision"})
